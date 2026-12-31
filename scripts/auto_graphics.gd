@@ -20,6 +20,7 @@ var _cooldown: float = 0.0
 
 var _sun_light: DirectionalLight3D = null
 var _world_env: WorldEnvironment = null
+var _grass_multimeshes: Array[MultiMeshInstance3D] = []
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -33,6 +34,13 @@ func register_scene_nodes(sun: DirectionalLight3D, env: WorldEnvironment) -> voi
 	_sun_light = sun
 	_world_env = env
 	_apply_tier(current_tier)
+
+func register_grass_multimesh(mm: MultiMeshInstance3D) -> void:
+	_grass_multimeshes.append(mm)
+	_apply_tier(current_tier)
+
+func clear_grass_multimeshes() -> void:
+	_grass_multimeshes.clear()
 
 func shadows_allowed() -> bool:
 	return current_tier >= Tier.MEDIUM
@@ -121,6 +129,11 @@ func _apply_tier(tier: int) -> void:
 	var cam := vp.get_camera_3d()
 	if is_instance_valid(cam):
 		cam.far = far_planes[tier]
+
+	var grass_ratios := [0.28, 0.55, 0.80, 1.0]
+	for gm in _grass_multimeshes:
+		if is_instance_valid(gm) and gm.multimesh:
+			gm.multimesh.visible_instance_count = int(float(gm.multimesh.instance_count) * grass_ratios[tier])
 
 func get_status_text() -> String:
 	var pct := int(round([65, 78, 90, 100][current_tier]))

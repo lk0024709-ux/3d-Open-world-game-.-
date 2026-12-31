@@ -3,11 +3,11 @@
 A 3D open-world action and exploration game built in **Godot 4.3+** using converted **GLB** assets from the five Quaternius CC0 asset packs.
 
 ## Features
-- **Seamless 420x420 Open World**: Central downtown plaza, paved avenue & ring-road grid, residential suburbs, rolling hills, perimeter mountain ridges, trees, boulders, and night-reactive streetlamps.
-- **All 9 Building Models**: Uses `Building1_Large`, `Building1_Small`, `Building2_Large`, `Building2_Small`, `Building3_Big`, `Building3_Small`, `Building4`, `House1`, and `House2` with full trimesh collision.
-- **First-Person & Third-Person Camera (`V`)**:
-  - **1st-Person**: Animated FPS weapon viewmodels (`Pistol`, `Revolver`, `P90`, `Rifle`, `Shotgun`, `SniperRifle`) with fire/reload animations, ADS zoom, recoil, muzzle flash light, and procedural bob/sway.
-  - **3rd-Person**: Over-the-shoulder `SpringArm3D` camera showcasing your selected animated character (`Idle`, `Walk`, `Run`, `Jump`) from the Men & Women character packs (8 selectable avatars).
+- **Seamless 420x420 Open World with Procedural PBR Textures**: Slope/height-blended terrain shader (grass, cliff rock, snow peaks + normal maps), textured asphalt avenues & stone plaza pavers, alpine lake with animated water normals, Fresnel reflections & waterfall cliff, wooden dock with lanterns, alpha-cutout pine trees, and 1,500+ instanced grass/wildflower tufts with golden-hour height fog and emissive bloom.
+- **All 9 Building Models**: Uses `Building1_Large`, `Building1_Small`, `Building2_Large`, `Building2_Small`, `Building3_Big`, `Building3_Small`, `Building4`, `House1`, and `House2` with calibrated PBR materials, surface detail normals, warm porch lamps, and trimesh collision.
+- **First-Person & Third-Person Shooter (`FPS` / `TPS`)**:
+  - **FPS**: Animated FPS weapon viewmodels (`Pistol`, `Revolver`, `P90`, `Rifle`, `Shotgun`, `SniperRifle`) with fire/reload animations, ADS zoom, recoil, muzzle flash light, and procedural bob/sway.
+  - **TPS**: Over-the-shoulder `SpringArm3D` camera with ADS shoulder zoom, held `guns_pack` 3D weapons, and animated characters (`Idle`, `Walk`, `Run`, `Jump`) across 8 selectable avatars.
 - **3 Raider Outposts & Friendly NPCs**: Talk to **Commander Vance** (`E`) in the Central Plaza, explore the **Industrial Yard**, **Old Suburbs**, and **Hilltop Camp**, defeat patrolling raiders, and collect weapon/ammo/medkit drops (`Ultimate Gun Pack` models).
 - **Auto Graphics Optimization (Target 60 FPS)**: Real-time `AutoGraphics` tuner dynamically adjusts 3D resolution scale (`65%`–`100%`), shadows, fog, MSAA, and draw distance to maintain smooth FPS on Android and desktop, with manual presets (`Auto`, `Performance`, `Balanced`, `High`, `Ultra`) in Start/Pause menus.
 - **Android Mobile Touch Controls**: Multi-touch left virtual thumbstick (push to edge to sprint), right-side drag-to-look, ergonomic `FIRE`, `AIM`, `JUMP`, `RLD`, `CRCH`, `GUN ↻`, `VIEW`, `TALK`, and `PAUSE` buttons, plus `GL Compatibility` rendering & ETC2/ASTC compression.

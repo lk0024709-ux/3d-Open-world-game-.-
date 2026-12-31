@@ -26,7 +26,7 @@ var selected_character_index: int = 0
 var mouse_sensitivity: float = 0.0022
 var base_fov: float = 75.0
 var day_night_speed: float = 0.0045 # full cycle ~220 seconds
-var time_of_day: float = 0.34 # starts around bright mid-morning
+var time_of_day: float = 0.295 # starts at scenic golden morning sun angle
 
 var is_game_started: bool = false
 var is_paused: bool = false
@@ -327,11 +327,16 @@ static func calibrate_realistic_materials(node: Node, is_metal_prop: bool = fals
 					c = Color(lum, lum, lum).lerp(c, 0.78)
 					sm.albedo_color = c
 					if is_metal_prop:
-						sm.roughness = clampf(sm.roughness, 0.32, 0.65)
-						sm.metallic_specular = 0.45
+						sm.roughness = clampf(sm.roughness, 0.30, 0.60)
+						sm.metallic_specular = 0.48
 					else:
 						sm.roughness = clampf(sm.roughness, 0.72, 0.94)
 						sm.metallic_specular = 0.22
+						var textures := TextureGen.get_textures()
+						if textures.has("wall_normal") and sm.normal_texture == null:
+							sm.normal_enabled = true
+							sm.normal_texture = textures["wall_normal"]
+							sm.normal_scale = 0.35
 					mi.set_surface_override_material(s_idx, sm)
 	for child in node.get_children():
 		calibrate_realistic_materials(child, is_metal_prop)

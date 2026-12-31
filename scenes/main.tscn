@@ -18,15 +18,23 @@ sky_material = SubResource("ProceduralSkyMaterial_sky")
 background_mode = 2
 sky = SubResource("Sky_main")
 ambient_light_source = 2
-ambient_light_color = Color(0.82, 0.88, 0.96, 1)
-ambient_light_energy = 0.32
+ambient_light_color = Color(0.76, 0.84, 0.94, 1)
+ambient_light_energy = 0.30
 tonemap_mode = 3
-tonemap_exposure = 0.88
+tonemap_exposure = 0.90
 tonemap_white = 1.4
 fog_enabled = true
-fog_light_color = Color(0.64, 0.76, 0.88, 1)
-fog_density = 0.0018
-fog_sky_affect = 0.35
+fog_light_color = Color(0.62, 0.72, 0.82, 1)
+fog_density = 0.0022
+fog_sky_affect = 0.38
+fog_height = -1.5
+fog_height_density = 0.045
+glow_enabled = true
+glow_intensity = 0.45
+glow_strength = 0.85
+glow_bloom = 0.12
+glow_blend_mode = 1
+glow_hdr_threshold = 1.05
 
 [node name="Main" type="Node3D"]
 

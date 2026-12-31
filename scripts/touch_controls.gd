@@ -62,10 +62,11 @@ func _build_buttons() -> void:
 	_btn_next_gun.pressed.connect(func(): GameState.cycle_weapon(1))
 	add_child(_btn_next_gun)
 
-	_btn_cam = _make_pill_btn("VIEW [1P/3P]", Vector2(114, 36))
+	_btn_cam = _make_pill_btn("MODE: TPS" if GameState.is_third_person else "MODE: FPS", Vector2(114, 36))
 	_btn_cam.pressed.connect(func():
 		if is_instance_valid(GameState.player_node):
 			GameState.player_node.trigger_toggle_camera()
+			_btn_cam.text = "MODE: TPS" if GameState.is_third_person else "MODE: FPS"
 	)
 	add_child(_btn_cam)
 
@@ -180,6 +181,7 @@ func _process(_delta: float) -> void:
 		if _move_touch_id != -1 or _look_touch_id != -1 or GameState.touch_fire_held:
 			_reset_touch_state()
 		return
+	_btn_cam.text = "MODE: TPS" if GameState.is_third_person else "MODE: FPS"
 	if is_instance_valid(GameState.player_node) and GameState.player_node.has_method("get_nearest_interact_prompt"):
 		var prompt: String = GameState.player_node.get_nearest_interact_prompt()
 		_btn_interact.visible = prompt != ""

@@ -21,6 +21,7 @@ var _body_visual: Node3D
 var _body_anim: AnimationPlayer
 var _body_anim_prefix: String = "Man_"
 var _current_body_anim: String = ""
+var _tps_weapon_pivot: Node3D
 
 var _pitch: float = 0.0
 var _fire_timer: float = 0.0
@@ -60,10 +61,10 @@ func _ready() -> void:
 	_cam_fps.current = true
 	_head.add_child(_cam_fps)
 
-	# Third-person spring arm + over-the-shoulder camera
+	# Third-person spring arm + over-the-shoulder TPS camera
 	_spring_arm = SpringArm3D.new()
-	_spring_arm.position = Vector3(0.45, 0.15, 0)
-	_spring_arm.spring_length = 4.2
+	_spring_arm.position = Vector3(0.55, 0.18, 0)
+	_spring_arm.spring_length = 3.1
 	_spring_arm.collision_mask = 1
 	_head.add_child(_spring_arm)
 
@@ -88,11 +89,17 @@ func _ready() -> void:
 	_muzzle_light.visible = false
 	_viewmodel_root.add_child(_muzzle_light)
 
-	# Third-person character body visual
+	# Third-person character body visual + held weapon pivot
 	_body_visual = Node3D.new()
 	_body_visual.scale = Vector3(0.375, 0.375, 0.375)
 	_body_visual.rotation_degrees.y = 180.0
 	add_child(_body_visual)
+
+	_tps_weapon_pivot = Node3D.new()
+	_tps_weapon_pivot.position = Vector3(-0.78, 2.55, 0.85)
+	_tps_weapon_pivot.rotation_degrees = Vector3(0, -90, 0)
+	_tps_weapon_pivot.scale = Vector3(0.48, 0.48, 0.48)
+	_body_visual.add_child(_tps_weapon_pivot)
 
 	GameState.weapon_changed.connect(_on_weapon_changed)
 	GameState.character_changed.connect(_on_character_changed)
@@ -109,7 +116,8 @@ func _on_character_changed(model_path: String) -> void:
 
 func _load_character_mesh(model_path: String) -> void:
 	for c in _body_visual.get_children():
-		c.queue_free()
+		if c != _tps_weapon_pivot:
+			c.queue_free()
 	_body_anim = null
 	_current_body_anim = ""
 	if ResourceLoader.exists(model_path):
@@ -117,6 +125,7 @@ func _load_character_mesh(model_path: String) -> void:
 		if ps:
 			var inst := ps.instantiate()
 			_body_visual.add_child(inst)
+			GameState.calibrate_realistic_materials(inst, false)
 			_body_anim = _find_anim_player(inst)
 			_body_anim_prefix = "Female_" if model_path.contains("Female_") else "Man_"
 			_play_body_anim("Idle")
@@ -129,10 +138,20 @@ func _on_weapon_changed(slot_index: int) -> void:
 func _load_weapon_viewmodel(slot_index: int) -> void:
 	for c in _weapon_pivot.get_children():
 		c.queue_free()
+	for c in _tps_weapon_pivot.get_children():
+		c.queue_free()
 	_weapon_instance = null
 	_weapon_anim = null
 
 	var w: Dictionary = GameState.weapons[slot_index]
+	var tps_path: String = w.get("tps_model", "")
+	if tps_path != "" and ResourceLoader.exists(tps_path):
+		var tps_ps := load(tps_path) as PackedScene
+		if tps_ps:
+			var tps_gun := tps_ps.instantiate() as Node3D
+			_tps_weapon_pivot.add_child(tps_gun)
+			GameState.calibrate_realistic_materials(tps_gun, true)
+
 	var path: String = w["fps_model"]
 	if not ResourceLoader.exists(path):
 		return
@@ -141,6 +160,7 @@ func _load_weapon_viewmodel(slot_index: int) -> void:
 		return
 	_weapon_instance = ps.instantiate() as Node3D
 	_weapon_pivot.add_child(_weapon_instance)
+	GameState.calibrate_realistic_materials(_weapon_instance, true)
 	_weapon_anim = _find_anim_player(_weapon_instance)
 
 	# Normalize armature root orientation & scale per Quaternius FPS gun rig
@@ -325,6 +345,7 @@ func _physics_process(delta: float) -> void:
 	var target_fov: float = w["ads_fov"] if aiming else (GameState.base_fov + (6.0 if is_sprinting else 0.0))
 	_cam_fps.fov = lerpf(_cam_fps.fov, target_fov, delta * 12.0)
 	_cam_tps.fov = lerpf(_cam_tps.fov, target_fov, delta * 12.0)
+	_spring_arm.spring_length = lerpf(_spring_arm.spring_length, 1.9 if aiming else 3.1, delta * 10.0)
 
 	var bob_amp := 0.016 if (is_on_floor() and horiz_speed > 1.2) else 0.003
 	if aiming:

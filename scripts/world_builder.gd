@@ -95,14 +95,14 @@ func _add_tri(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3) -> void:
 	var cx := (a.x + b.x + c.x) / 3.0
 	var cz := (a.z + b.z + c.z) / 3.0
 	var max_d := maxf(maxf(absf(a.x), absf(a.z)), maxf(absf(c.x), absf(c.z)))
-	var shade := 0.92 + 0.10 * sin(cx * 0.22) * cos(cz * 0.22)
-	var col := Color(0.19 * shade, 0.38 * shade, 0.16 * shade) # Natural town grass
+	var shade := 0.90 + 0.12 * sin(cx * 0.19) * cos(cz * 0.23) + 0.05 * sin((cx - cz) * 0.45)
+	var col := Color(0.16 * shade, 0.26 * shade, 0.13 * shade) # Realistic muted olive grass
 	if avg_y > 8.5:
-		col = Color(0.35 * shade, 0.34 * shade, 0.32 * shade) # Rocky ridge
+		col = Color(0.27 * shade, 0.26 * shade, 0.25 * shade) # Realistic slate rock ridge
 	elif avg_y > 2.2:
-		col = Color(0.23 * shade, 0.37 * shade, 0.16 * shade) # Hill meadow
+		col = Color(0.20 * shade, 0.25 * shade, 0.13 * shade) # Dry hillside meadow
 	elif max_d < 85.0:
-		col = Color(0.20 * shade, 0.40 * shade, 0.17 * shade)
+		col = Color(0.17 * shade, 0.28 * shade, 0.14 * shade) # Urban park grass
 	for v in [a, b, c]:
 		st.set_color(col)
 		st.add_vertex(v)
@@ -221,6 +221,7 @@ func _build_town_buildings() -> void:
 		var s: float = spec["scale"]
 		inst.scale = Vector3(s, s, s)
 		add_child(inst)
+		GameState.calibrate_realistic_materials(inst, false)
 		_add_trimesh_colliders(inst)
 		GameState.building_footprints.append({
 			"pos": spec["pos"],
@@ -239,14 +240,15 @@ func _add_trimesh_colliders(node: Node) -> void:
 
 func _build_streetlamps(dn: Node) -> void:
 	var pole_mat := StandardMaterial3D.new()
-	pole_mat.albedo_color = Color(0.18, 0.20, 0.24)
-	pole_mat.metallic = 0.6
+	pole_mat.albedo_color = Color(0.14, 0.15, 0.18)
+	pole_mat.metallic = 0.65
+	pole_mat.roughness = 0.45
 
 	var bulb_mat := StandardMaterial3D.new()
 	bulb_mat.albedo_color = Color(1.0, 0.90, 0.65)
 	bulb_mat.emission_enabled = true
 	bulb_mat.emission = Color(1.0, 0.85, 0.50)
-	bulb_mat.emission_energy_multiplier = 2.0
+	bulb_mat.emission_energy_multiplier = 1.8
 
 	var lamp_positions := [
 		Vector3(7.5, 0, 18), Vector3(-7.5, 0, -18),
@@ -279,7 +281,7 @@ func _build_streetlamps(dn: Node) -> void:
 
 		var light := OmniLight3D.new()
 		light.light_color = Color(1.0, 0.84, 0.55)
-		light.light_energy = 2.2
+		light.light_energy = 2.0
 		light.omni_range = 16.0
 		light.position = Vector3(0, 4.5, 0)
 		light.visible = false
@@ -289,11 +291,17 @@ func _build_streetlamps(dn: Node) -> void:
 
 func _build_nature_props() -> void:
 	var trunk_mat := StandardMaterial3D.new()
-	trunk_mat.albedo_color = Color(0.38, 0.24, 0.14)
+	trunk_mat.albedo_color = Color(0.20, 0.14, 0.09)
+	trunk_mat.roughness = 0.96
+	trunk_mat.metallic_specular = 0.08
 	var leaf_mat := StandardMaterial3D.new()
-	leaf_mat.albedo_color = Color(0.16, 0.44, 0.20)
+	leaf_mat.albedo_color = Color(0.11, 0.24, 0.11)
+	leaf_mat.roughness = 0.90
+	leaf_mat.metallic_specular = 0.10
 	var rock_mat := StandardMaterial3D.new()
-	rock_mat.albedo_color = Color(0.46, 0.47, 0.49)
+	rock_mat.albedo_color = Color(0.30, 0.31, 0.30)
+	rock_mat.roughness = 0.92
+	rock_mat.metallic_specular = 0.12
 
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 42077

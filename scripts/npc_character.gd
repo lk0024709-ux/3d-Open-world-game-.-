@@ -63,6 +63,7 @@ func _ready() -> void:
 		if ps:
 			var inst := ps.instantiate()
 			_visual_root.add_child(inst)
+			GameState.calibrate_realistic_materials(inst, false)
 			_anim_player = _find_anim_player(inst)
 			if model_path.contains("Female_"):
 				_anim_prefix = "Female_"

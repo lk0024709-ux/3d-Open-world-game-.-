@@ -56,14 +56,14 @@ func _apply_lighting(t: float) -> void:
 
 		if env.sky and env.sky.sky_material is ProceduralSkyMaterial:
 			var sky_mat := env.sky.sky_material as ProceduralSkyMaterial
-			var sky_top := Color(0.03, 0.05, 0.12).lerp(Color(0.22, 0.52, 0.88), day_k)
-			var sky_hor := Color(0.07, 0.10, 0.20).lerp(Color(0.66, 0.82, 0.96), day_k).lerp(Color(0.95, 0.52, 0.30), sunset_k * 0.7)
+			var sky_top := Color(0.03, 0.05, 0.11).lerp(Color(0.17, 0.38, 0.68), day_k)
+			var sky_hor := Color(0.06, 0.09, 0.16).lerp(Color(0.56, 0.69, 0.80), day_k).lerp(Color(0.86, 0.48, 0.28), sunset_k * 0.68)
 			sky_mat.sky_top_color = sky_top
 			sky_mat.sky_horizon_color = sky_hor
-			sky_mat.ground_horizon_color = sky_hor.darkened(0.25)
-			sky_mat.ground_bottom_color = Color(0.05, 0.06, 0.08).lerp(Color(0.24, 0.26, 0.22), day_k)
+			sky_mat.ground_horizon_color = sky_hor.darkened(0.30)
+			sky_mat.ground_bottom_color = Color(0.04, 0.05, 0.07).lerp(Color(0.16, 0.18, 0.15), day_k)
 
-		env.fog_light_color = Color(0.08, 0.11, 0.18).lerp(Color(0.68, 0.79, 0.90), day_k).lerp(Color(0.85, 0.55, 0.38), sunset_k * 0.45)
+		env.fog_light_color = Color(0.07, 0.09, 0.15).lerp(Color(0.55, 0.66, 0.76), day_k).lerp(Color(0.78, 0.50, 0.34), sunset_k * 0.45)
 
 	var lamp_on := elevation < 0.15
 	for l in _street_lights:

@@ -269,7 +269,7 @@ func _build_ui() -> void:
 	_hud_root.add_child(_touch_controls)
 
 	# --- START SCREEN OVERLAY ---
-	_start_panel = _build_center_modal(Vector2(500, 450))
+	_start_panel = _build_center_modal(Vector2(500, 490))
 	add_child(_start_panel)
 	var sv := _start_panel.get_node("InnerVBox") as VBoxContainer
 
@@ -310,7 +310,7 @@ func _build_ui() -> void:
 	sv.add_child(gfx_lbl)
 
 	_gfx_select_start = OptionButton.new()
-	_gfx_select_start.custom_minimum_size = Vector2(0, 38)
+	_gfx_select_start.custom_minimum_size = Vector2(0, 36)
 	for mname in AutoGraphics.MODE_NAMES:
 		_gfx_select_start.add_item(mname)
 	_gfx_select_start.selected = int(AutoGraphics.mode)
@@ -321,6 +321,18 @@ func _build_ui() -> void:
 	)
 	sv.add_child(_gfx_select_start)
 
+	var cam_select := OptionButton.new()
+	cam_select.custom_minimum_size = Vector2(0, 36)
+	cam_select.add_item("Camera: First-Person (FPS)")
+	cam_select.add_item("Camera: Third-Person (TPS)")
+	cam_select.selected = 1 if GameState.is_third_person else 0
+	cam_select.item_selected.connect(func(idx: int):
+		GameState.is_third_person = (idx == 1)
+		if is_instance_valid(GameState.player_node):
+			GameState.player_node._apply_camera_mode()
+	)
+	sv.add_child(cam_select)
+
 	var ctrls := Label.new()
 	ctrls.text = "Mobile: Left Thumbstick Move | Drag Right Look | Tap Action Buttons\nDesktop: WASD + Shift + Space + Mouse + [1-6] + [V] + [E]"
 	ctrls.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -330,7 +342,7 @@ func _build_ui() -> void:
 
 	var play_btn := Button.new()
 	play_btn.text = "DEPLOY INTO HORIZON DISTRICT"
-	play_btn.custom_minimum_size = Vector2(0, 48)
+	play_btn.custom_minimum_size = Vector2(0, 46)
 	play_btn.pressed.connect(_on_start_pressed)
 	sv.add_child(play_btn)
 

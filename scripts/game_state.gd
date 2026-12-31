@@ -103,6 +103,7 @@ func reset_run() -> void:
 			"recoil": 0.028,
 			"unlocked": true,
 			"fps_model": "res://assets/models/fps_guns/Pistol.glb",
+			"tps_model": "res://assets/models/guns_pack/Pistol_1.glb",
 			"sound": "pistol",
 		},
 		{
@@ -123,6 +124,7 @@ func reset_run() -> void:
 			"recoil": 0.055,
 			"unlocked": false,
 			"fps_model": "res://assets/models/fps_guns/Revolver.glb",
+			"tps_model": "res://assets/models/guns_pack/Revolver_1.glb",
 			"sound": "revolver",
 		},
 		{
@@ -143,6 +145,7 @@ func reset_run() -> void:
 			"recoil": 0.016,
 			"unlocked": false,
 			"fps_model": "res://assets/models/fps_guns/P90.glb",
+			"tps_model": "res://assets/models/guns_pack/SubmachineGun_1.glb",
 			"sound": "smg",
 		},
 		{
@@ -163,6 +166,7 @@ func reset_run() -> void:
 			"recoil": 0.022,
 			"unlocked": true,
 			"fps_model": "res://assets/models/fps_guns/Rifle.glb",
+			"tps_model": "res://assets/models/guns_pack/AssaultRifle_1.glb",
 			"sound": "rifle",
 		},
 		{
@@ -183,6 +187,7 @@ func reset_run() -> void:
 			"recoil": 0.075,
 			"unlocked": false,
 			"fps_model": "res://assets/models/fps_guns/Shotgun.glb",
+			"tps_model": "res://assets/models/guns_pack/Shotgun_1.glb",
 			"sound": "shotgun",
 		},
 		{
@@ -203,6 +208,7 @@ func reset_run() -> void:
 			"recoil": 0.085,
 			"unlocked": false,
 			"fps_model": "res://assets/models/fps_guns/SniperRifle.glb",
+			"tps_model": "res://assets/models/guns_pack/SniperRifle_1.glb",
 			"sound": "sniper",
 		},
 	]
@@ -303,3 +309,29 @@ func update_outpost_progress() -> void:
 		emit_signal("score_changed", score, kills)
 		push_notice("ALL OUTPOSTS SECURED! Horizon District is yours! (+1000 pts)", Color(1.0, 0.85, 0.25))
 	emit_signal("mission_updated")
+
+static func calibrate_realistic_materials(node: Node, is_metal_prop: bool = false) -> void:
+	if node is MeshInstance3D:
+		var mi := node as MeshInstance3D
+		if mi.mesh:
+			for s_idx in range(mi.mesh.get_surface_count()):
+				var mat := mi.get_active_material(s_idx)
+				if mat is StandardMaterial3D:
+					var sm := (mat as StandardMaterial3D).duplicate() as StandardMaterial3D
+					var c := sm.albedo_color
+					# Compress overly bright/clipped whites and soften hyper-saturated cartoon colors
+					var max_ch := maxf(c.r, maxf(c.g, c.b))
+					if max_ch > 0.78:
+						c = c * (0.76 / max_ch)
+					var lum := c.r * 0.299 + c.g * 0.587 + c.b * 0.114
+					c = Color(lum, lum, lum).lerp(c, 0.78)
+					sm.albedo_color = c
+					if is_metal_prop:
+						sm.roughness = clampf(sm.roughness, 0.32, 0.65)
+						sm.metallic_specular = 0.45
+					else:
+						sm.roughness = clampf(sm.roughness, 0.72, 0.94)
+						sm.metallic_specular = 0.22
+					mi.set_surface_override_material(s_idx, sm)
+	for child in node.get_children():
+		calibrate_realistic_materials(child, is_metal_prop)

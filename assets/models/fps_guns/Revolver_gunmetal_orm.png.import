@@ -1,0 +1,37 @@
+[remap]
+
+importer="texture"
+type="CompressedTexture2D"
+uid="uid://38hawkhc6vx1"
+path="res://.godot/imported/Revolver_gunmetal_orm.png-fc63bdfd0358bb8410d8573a709b3fe3.ctex"
+metadata={
+"vram_texture": false
+}
+generator_parameters={
+"md5": "e57aa21aa5e5b5f820d5899338815b58"
+}
+
+[deps]
+
+source_file="res://assets/models/fps_guns/Revolver_gunmetal_orm.png"
+dest_files=["res://.godot/imported/Revolver_gunmetal_orm.png-fc63bdfd0358bb8410d8573a709b3fe3.ctex"]
+
+[params]
+
+compress/mode=0
+compress/high_quality=false
+compress/lossy_quality=0.7
+compress/hdr_compression=1
+compress/normal_map=0
+compress/channel_pack=0
+mipmaps/generate=true
+mipmaps/limit=-1
+roughness/mode=0
+roughness/src_normal=""
+process/fix_alpha_border=true
+process/premult_alpha=false
+process/normal_map_invert_y=false
+process/hdr_as_srgb=false
+process/hdr_clamp_exposure=false
+process/size_limit=0
+detect_3d/compress_to=1

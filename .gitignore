@@ -1,7 +1,10 @@
-# Godot 4+ specific ignores
+# Godot 4+ & build ignores
 .godot/
 build/
 *.apk
+asset_pipeline/bin/
+web_game/node_modules/
+web_game/dist/
 
 # Compiled / temp files
 *.class

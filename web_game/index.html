@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Horizon District 3D — Realistic Three.js Edition</title>
+  <link rel="icon" type="image/png" href="./assets/icons/icon_192.png" />
+  <style>
+    * { box-sizing: border-box; user-select: none; -webkit-user-select: none; touch-action: none; }
+    html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #090e16; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; color: #eef4ff; }
+    #game-canvas { display: block; width: 100%; height: 100%; }
+
+    .glass {
+      background: rgba(10, 15, 24, 0.48);
+      border: 1px solid rgba(110, 175, 245, 0.28);
+      border-radius: 10px;
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+    }
+
+    #hud { position: fixed; inset: 0; pointer-events: none; display: none; }
+    #hud.active { display: block; }
+
+    #tl-panel { position: absolute; top: 12px; left: 12px; width: 215px; padding: 8px 10px; font-size: 11px; line-height: 1.38; }
+    #score-line { color: #ffd95e; font-weight: 700; font-size: 12.5px; margin-bottom: 4px; }
+    #mission-lines { color: #dce8f8; white-space: pre-line; }
+
+    #top-pills { position: absolute; top: 12px; left: 235px; display: flex; gap: 6px; pointer-events: auto; }
+    .pill-btn {
+      background: rgba(12, 18, 30, 0.72); color: #eaf2ff; border: 1px solid rgba(110, 175, 245, 0.55);
+      border-radius: 8px; padding: 6px 10px; font-size: 11.5px; font-weight: 600; cursor: pointer;
+    }
+    .pill-btn:active { transform: scale(0.96); }
+
+    #tc-panel {
+      position: absolute; top: 12px; left: 50%; transform: translateX(-50%);
+      padding: 5px 14px; text-align: center; min-width: 265px;
+    }
+    #compass-line { font-size: 12px; font-weight: 600; }
+    #fps-line { font-size: 10.5px; color: #6ef29c; font-weight: 600; }
+
+    #notice-banner {
+      position: absolute; top: 64px; left: 50%; transform: translateX(-50%);
+      font-size: 14px; font-weight: 700; text-shadow: 0 2px 6px rgba(0,0,0,0.9);
+      text-align: center; max-width: 80vw; pointer-events: none;
+    }
+
+    #minimap {
+      position: absolute; top: 12px; right: 12px; width: 132px; height: 132px;
+      border-radius: 50%; border: 2px solid rgba(100, 180, 250, 0.6);
+      background: rgba(9, 14, 22, 0.72);
+    }
+
+    #crosshair {
+      position: absolute; left: 50%; top: 50%; width: 5px; height: 5px;
+      margin: -2.5px 0 0 -2.5px; border-radius: 50%; background: rgba(255,255,255,0.92);
+      box-shadow: 0 0 4px rgba(0,0,0,0.9);
+    }
+    #hitmarker {
+      position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+      font-size: 22px; font-weight: 800; opacity: 0; transition: opacity 0.08s;
+    }
+    #interact-prompt {
+      position: absolute; left: 50%; top: calc(50% + 28px); transform: translateX(-50%);
+      font-size: 13px; font-weight: 700; color: #ffe878; text-shadow: 0 2px 5px #000;
+    }
+
+    #bl-panel { position: absolute; bottom: 14px; left: 14px; width: 220px; padding: 8px 10px; }
+    #hp-label { font-size: 12px; font-weight: 700; margin-bottom: 4px; }
+    .bar-bg { width: 100%; background: rgba(255,255,255,0.14); border-radius: 4px; overflow: hidden; }
+    #hp-fill { height: 11px; width: 100%; background: #38e572; transition: width 0.1s; }
+    #stam-bg { margin-top: 5px; }
+    #stam-fill { height: 6px; width: 100%; background: #4cbfff; }
+
+    #br-panel { position: absolute; bottom: 14px; right: 14px; width: 265px; padding: 8px 10px; text-align: right; pointer-events: auto; }
+    #weapon-name { font-size: 13.5px; font-weight: 700; }
+    #ammo-text { font-size: 19px; font-weight: 800; color: #ffd44d; margin: 1px 0 4px; }
+    #slots-row { display: flex; justify-content: flex-end; gap: 4px; }
+    .slot-btn {
+      background: rgba(255,255,255,0.08); color: #dbe7f8; border: 1px solid rgba(150,190,235,0.28);
+      border-radius: 5px; padding: 3px 8px; font-size: 11px; cursor: pointer;
+    }
+    .slot-btn.active { border-color: #ffd44d; color: #ffd44d; background: rgba(255, 212, 77, 0.16); }
+    .slot-btn.locked { opacity: 0.32; cursor: default; }
+
+    /* Touch Controls */
+    #touch-layer { position: fixed; inset: 0; pointer-events: none; display: none; }
+    #touch-layer.active { display: block; }
+    #joy-zone { position: absolute; left: 0; bottom: 72px; width: 42vw; height: 55vh; pointer-events: auto; }
+    #look-zone { position: absolute; right: 0; top: 52px; width: 58vw; height: calc(100vh - 180px); pointer-events: auto; }
+    #joy-ring {
+      position: absolute; left: 42px; bottom: 42px; width: 116px; height: 116px; border-radius: 50%;
+      background: rgba(14, 22, 34, 0.42); border: 2px solid rgba(110, 195, 255, 0.65); pointer-events: none;
+    }
+    #joy-knob {
+      position: absolute; left: 50%; top: 50%; width: 46px; height: 46px; margin: -23px 0 0 -23px;
+      border-radius: 50%; background: rgba(185, 225, 255, 0.72);
+    }
+    .tbtn {
+      position: absolute; pointer-events: auto; border-radius: 50%; color: #fff; font-weight: 700;
+      font-size: 11.5px; border: 2px solid rgba(255,255,255,0.48); display: flex; align-items: center; justify-content: center;
+    }
+    #t-fire { right: 20px; bottom: 118px; width: 76px; height: 76px; background: rgba(215, 48, 48, 0.8); }
+    #t-aim { right: 110px; bottom: 116px; width: 54px; height: 54px; background: rgba(45, 115, 215, 0.74); }
+    #t-jump { right: 26px; bottom: 206px; width: 54px; height: 54px; background: rgba(45, 165, 105, 0.74); }
+    #t-reload { right: 102px; bottom: 186px; width: 48px; height: 48px; background: rgba(190, 132, 36, 0.74); }
+    #t-crouch { right: 176px; bottom: 116px; width: 48px; height: 48px; background: rgba(75, 92, 118, 0.74); }
+    #t-gun { right: 176px; bottom: 176px; width: 50px; height: 50px; background: rgba(65, 82, 108, 0.78); }
+    #t-talk {
+      left: 50%; top: calc(50% + 52px); transform: translateX(-50%); border-radius: 10px;
+      padding: 8px 14px; background: rgba(18, 28, 44, 0.85); border: 1px solid #ffd44d; color: #ffe878;
+      display: none; pointer-events: auto; font-weight: 700; font-size: 12px;
+    }
+
+    /* Modals */
+    .modal-wrap {
+      position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
+      background: rgba(5, 8, 14, 0.56); backdrop-filter: blur(5px); z-index: 30;
+    }
+    .modal-wrap.hidden { display: none; }
+    .modal {
+      width: min(490px, 92vw); padding: 22px; display: flex; flex-direction: column; gap: 10px;
+      background: rgba(14, 20, 32, 0.92); border: 1px solid rgba(100, 180, 250, 0.45); border-radius: 14px;
+      box-shadow: 0 20px 55px rgba(0,0,0,0.6);
+    }
+    .modal h1 { margin: 0; font-size: 24px; text-align: center; color: #6bc8ff; letter-spacing: 0.6px; }
+    .modal p { margin: 0; font-size: 12.5px; text-align: center; color: #bfd1e8; line-height: 1.4; }
+    .field-lbl { font-size: 12px; font-weight: 600; color: #9ec2ea; margin-top: 2px; }
+    select, input[type=range] {
+      width: 100%; padding: 8px 10px; border-radius: 8px; background: #182336; color: #eef4ff;
+      border: 1px solid rgba(110, 175, 245, 0.4); font-size: 13px;
+    }
+    .primary-btn {
+      margin-top: 4px; padding: 12px; border-radius: 10px; border: none; cursor: pointer;
+      background: linear-gradient(135deg, #2b7de9, #1db492); color: #fff; font-weight: 800; font-size: 14px;
+    }
+    .secondary-btn {
+      padding: 10px; border-radius: 10px; border: 1px solid rgba(140, 180, 230, 0.4);
+      background: rgba(30, 42, 62, 0.9); color: #e4eeff; font-weight: 700; font-size: 13px; cursor: pointer;
+    }
+    .check-row { display: flex; align-items: center; justify-content: space-between; font-size: 13px; }
+  </style>
+</head>
+<body>
+  <canvas id="game-canvas"></canvas>
+
+  <div id="hud">
+    <div id="tl-panel" class="glass">
+      <div id="score-line">Score: 0 | Eliminations: 0</div>
+      <div id="mission-lines">Loading world...</div>
+    </div>
+
+    <div id="top-pills">
+      <button id="btn-pause" class="pill-btn">PAUSE ||</button>
+      <button id="btn-cam" class="pill-btn">MODE: FPS</button>
+    </div>
+
+    <div id="tc-panel" class="glass">
+      <div id="compass-line">Facing: N (0°) | 07:05 | 1st Person</div>
+      <div id="fps-line">60 FPS | AUTO: HIGH (100%)</div>
+    </div>
+
+    <div id="notice-banner"></div>
+    <canvas id="minimap" width="132" height="132"></canvas>
+
+    <div id="crosshair"></div>
+    <div id="hitmarker">✕</div>
+    <div id="interact-prompt"></div>
+
+    <div id="bl-panel" class="glass">
+      <div id="hp-label">HP: 100 / 100</div>
+      <div class="bar-bg"><div id="hp-fill"></div></div>
+      <div id="stam-bg" class="bar-bg"><div id="stam-fill"></div></div>
+    </div>
+
+    <div id="br-panel" class="glass">
+      <div id="weapon-name">Tactical Pistol</div>
+      <div id="ammo-text">15 / 75</div>
+      <div id="slots-row"></div>
+    </div>
+  </div>
+
+  <div id="touch-layer">
+    <div id="joy-zone"><div id="joy-ring"><div id="joy-knob"></div></div></div>
+    <div id="look-zone"></div>
+    <button id="t-fire" class="tbtn">FIRE</button>
+    <button id="t-aim" class="tbtn">AIM</button>
+    <button id="t-jump" class="tbtn">JUMP</button>
+    <button id="t-reload" class="tbtn">RLD</button>
+    <button id="t-crouch" class="tbtn">CRCH</button>
+    <button id="t-gun" class="tbtn">GUN ↻</button>
+    <button id="t-talk">TALK [E]</button>
+  </div>
+
+  <!-- Start Modal -->
+  <div id="start-modal" class="modal-wrap">
+    <div class="modal">
+      <h1>HORIZON DISTRICT 3D</h1>
+      <p>Realistic C++ / Blender (bpy) / Three.js PBR Edition. Liberate all 3 Raider Outposts, explore the lagoon &amp; waterfall, and switch freely between FPS &amp; TPS.</p>
+      <div class="field-lbl">Character Avatar (Subdivided Realistic Rig)</div>
+      <select id="start-char"></select>
+      <div class="field-lbl">Camera View Mode</div>
+      <select id="start-cam">
+        <option value="fps">First-Person Shooter (FPS)</option>
+        <option value="tps">Third-Person Shooter (TPS)</option>
+      </select>
+      <div class="field-lbl">Auto Graphics Optimization</div>
+      <select id="start-gfx">
+        <option value="0">Auto (Best FPS)</option>
+        <option value="1">Performance</option>
+        <option value="2">Balanced</option>
+        <option value="3">High</option>
+        <option value="4">Ultra</option>
+      </select>
+      <p style="font-size:11px;opacity:0.8">Desktop: WASD + Shift + Space + Mouse + 1-6 + V (FPS/TPS) + E (Talk) + Esc<br/>Mobile: Left Thumbstick + Right Drag Look + Action Buttons</p>
+      <button id="btn-deploy" class="primary-btn">DEPLOY INTO HORIZON DISTRICT</button>
+    </div>
+  </div>
+
+  <!-- Pause Modal -->
+  <div id="pause-modal" class="modal-wrap hidden">
+    <div class="modal">
+      <h1>PAUSED</h1>
+      <div class="field-lbl">Character Avatar</div>
+      <select id="pause-char"></select>
+      <div class="field-lbl">Graphics Quality</div>
+      <select id="pause-gfx">
+        <option value="0">Auto (Best FPS)</option>
+        <option value="1">Performance</option>
+        <option value="2">Balanced</option>
+        <option value="3">High</option>
+        <option value="4">Ultra</option>
+      </select>
+      <div class="check-row">
+        <span>On-Screen Touch Controls</span>
+        <input id="pause-touch" type="checkbox" style="width:20px;height:20px" />
+      </div>
+      <div class="field-lbl">Look Sensitivity</div>
+      <input id="pause-sens" type="range" min="0.0008" max="0.006" step="0.0002" value="0.0022" />
+      <button id="btn-resume" class="primary-btn">Resume Game</button>
+      <button id="btn-restart" class="secondary-btn">Restart World</button>
+    </div>
+  </div>
+
+  <!-- Game Over Modal -->
+  <div id="gameover-modal" class="modal-wrap hidden">
+    <div class="modal">
+      <h1 style="color:#ff5a5a">AGENT DOWN</h1>
+      <p id="gameover-stats">Final Score: 0</p>
+      <button id="btn-respawn" class="primary-btn">Respawn &amp; Restart Run</button>
+    </div>
+  </div>
+
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>

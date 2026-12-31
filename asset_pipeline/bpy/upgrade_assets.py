@@ -1,11 +1,21 @@
 import bpy
 import bmesh
+import math
 import os
 import sys
+from mathutils import Vector
 
 # Usage: blender --background --python upgrade_assets.py -- <raw_fbx_dir> <pbr_tex_dir> <out_glb_dir>
 
 IMAGE_CACHE = {}
+
+NON_METAL_SETS = {
+    "skin", "cloth_cotton", "cloth_denim", "cloth_suit", "leather",
+    "hair", "eye", "walnut", "polymer", "stucco", "brick", "concrete",
+    "granite_ashlar", "cliff_granite", "shingle", "timber", "pine_bark",
+    "pine_needle", "sandbag_burlap", "rubber_tire",
+}
+
 
 def load_tex(filepath, colorspace="sRGB"):
     key = (filepath, colorspace)
@@ -16,9 +26,11 @@ def load_tex(filepath, colorspace="sRGB"):
     IMAGE_CACHE[key] = img
     return img
 
+
 def clear_scene():
     IMAGE_CACHE.clear()
     bpy.ops.wm.read_factory_settings(use_empty=True)
+
 
 def pack_nla_animations(armatures):
     actions = list(bpy.data.actions)
@@ -40,7 +52,72 @@ def pack_nla_animations(armatures):
     arm.animation_data.action = None
     return names
 
-def build_pbr_material(mat, tex_dir, tex_set, tint_rgba, uv_scale=4.0, normal_strength=0.75, emissive_rgb=None):
+
+def project_box_uv(mesh_obj, units_per_tile=1.0):
+    bm = bmesh.new()
+    bm.from_mesh(mesh_obj.data)
+    uv_layer = bm.loops.layers.uv.verify()
+    inv = 1.0 / max(units_per_tile, 0.05)
+    for f in bm.faces:
+        n = f.normal
+        ax, ay, az = abs(n.x), abs(n.y), abs(n.z)
+        for loop in f.loops:
+            co = loop.vert.co
+            if ay >= ax and ay >= az:
+                u, v = co.x * inv, co.z * inv
+            elif ax >= az:
+                u, v = co.z * inv, co.y * inv
+            else:
+                u, v = co.x * inv, co.y * inv
+            loop[uv_layer].uv = (u, v)
+    bm.to_mesh(mesh_obj.data)
+    bm.free()
+
+
+def bake_vertex_cavity_ao(mesh_obj, strength=0.30, floor_darkening=0.0):
+    bm = bmesh.new()
+    bm.from_mesh(mesh_obj.data)
+    bm.verts.ensure_lookup_table()
+    bm.normal_update()
+
+    xs = [v.co.y for v in bm.verts]
+    min_y = min(xs) if xs else 0.0
+    max_y = max(xs) if xs else 1.0
+    span_y = max(max_y - min_y, 0.001)
+
+    color_layer = bm.loops.layers.color.get("Col") or bm.loops.layers.color.new("Col")
+    vert_ao = {}
+    for v in bm.verts:
+        # Approximate cavity AO from dihedral / neighbor normal convexity
+        concavity = 0.0
+        n_edges = len(v.link_edges)
+        if n_edges > 0:
+            avg_dir = Vector((0.0, 0.0, 0.0))
+            for e in v.link_edges:
+                other = e.other_vert(v)
+                diff = other.co - v.co
+                ln = diff.length
+                if ln > 1e-6:
+                    avg_dir += diff / ln
+            avg_dir /= float(n_edges)
+            # Positive dot means surrounding vertices lie in front of normal -> concave crevice
+            concavity = max(0.0, avg_dir.dot(v.normal))
+        ao = 1.0 - min(0.42, concavity * strength * 1.45)
+        if floor_darkening > 0.0:
+            h_norm = max(0.0, min(1.0, (v.co.y - min_y) / (span_y * 0.18)))
+            ao *= (1.0 - floor_darkening * (1.0 - h_norm))
+        vert_ao[v.index] = max(0.58, min(1.0, ao))
+
+    for f in bm.faces:
+        for loop in f.loops:
+            c = vert_ao.get(loop.vert.index, 1.0)
+            loop[color_layer] = (c, c, c, 1.0)
+    bm.to_mesh(mesh_obj.data)
+    bm.free()
+
+
+def build_pbr_material(mat, tex_dir, tex_set, tint_rgba, uv_scale=1.0, normal_strength=0.65,
+                       emissive_rgb=None, emissive_strength=0.0, roughness_override=None):
     mat.use_nodes = True
     nt = mat.node_tree
     nt.nodes.clear()
@@ -70,13 +147,26 @@ def build_pbr_material(mat, tex_dir, tex_set, tint_rgba, uv_scale=4.0, normal_st
     nt.links.new(tex_a.outputs["Color"], mix.inputs[6])
     nt.links.new(mix.outputs[2], bsdf.inputs["Base Color"])
 
-    tex_orm = nt.nodes.new("ShaderNodeTexImage")
-    tex_orm.image = load_tex(orm_path, "Non-Color")
-    nt.links.new(mp.outputs["Vector"], tex_orm.inputs["Vector"])
-    sep = nt.nodes.new("ShaderNodeSeparateColor")
-    nt.links.new(tex_orm.outputs["Color"], sep.inputs["Color"])
-    nt.links.new(sep.outputs["Green"], bsdf.inputs["Roughness"])
-    nt.links.new(sep.outputs["Blue"], bsdf.inputs["Metallic"])
+    if tex_set in NON_METAL_SETS and roughness_override is None:
+        # Link Green Roughness ONLY — keep Metallic explicitly 0.0 so mobile ETC2 never bleeds specular sheen
+        tex_orm = nt.nodes.new("ShaderNodeTexImage")
+        tex_orm.image = load_tex(orm_path, "Non-Color")
+        nt.links.new(mp.outputs["Vector"], tex_orm.inputs["Vector"])
+        sep = nt.nodes.new("ShaderNodeSeparateColor")
+        nt.links.new(tex_orm.outputs["Color"], sep.inputs["Color"])
+        nt.links.new(sep.outputs["Green"], bsdf.inputs["Roughness"])
+        bsdf.inputs["Metallic"].default_value = 0.0
+    elif tex_set in NON_METAL_SETS:
+        bsdf.inputs["Roughness"].default_value = roughness_override
+        bsdf.inputs["Metallic"].default_value = 0.0
+    else:
+        tex_orm = nt.nodes.new("ShaderNodeTexImage")
+        tex_orm.image = load_tex(orm_path, "Non-Color")
+        nt.links.new(mp.outputs["Vector"], tex_orm.inputs["Vector"])
+        sep = nt.nodes.new("ShaderNodeSeparateColor")
+        nt.links.new(tex_orm.outputs["Color"], sep.inputs["Color"])
+        nt.links.new(sep.outputs["Green"], bsdf.inputs["Roughness"])
+        nt.links.new(sep.outputs["Blue"], bsdf.inputs["Metallic"])
 
     tex_n = nt.nodes.new("ShaderNodeTexImage")
     tex_n.image = load_tex(nrm_path, "Non-Color")
@@ -86,11 +176,12 @@ def build_pbr_material(mat, tex_dir, tex_set, tint_rgba, uv_scale=4.0, normal_st
     nt.links.new(tex_n.outputs["Color"], nmap.inputs["Color"])
     nt.links.new(nmap.outputs["Normal"], bsdf.inputs["Normal"])
 
-    if emissive_rgb is not None:
+    if emissive_rgb is not None and emissive_strength > 0.0:
         if "Emission Color" in bsdf.inputs:
             bsdf.inputs["Emission Color"].default_value = (emissive_rgb[0], emissive_rgb[1], emissive_rgb[2], 1.0)
         if "Emission Strength" in bsdf.inputs:
-            bsdf.inputs["Emission Strength"].default_value = 0.65
+            bsdf.inputs["Emission Strength"].default_value = emissive_strength
+
 
 def get_orig_color(mat):
     if mat and mat.use_nodes:
@@ -100,12 +191,12 @@ def get_orig_color(mat):
             return (c[0], c[1], c[2])
     return (0.5, 0.5, 0.5)
 
-def soften_color(rgb, max_v=0.78, sat_keep=0.82):
+
+def soften_color(rgb, max_v=0.78, sat_keep=0.84):
     r, g, b = rgb
-    # Boost ultra-dark blacks slightly so details remain visible under PBR lighting
-    r = max(r, 0.045)
-    g = max(g, 0.045)
-    b = max(b, 0.045)
+    r = max(r, 0.05)
+    g = max(g, 0.05)
+    b = max(b, 0.05)
     mx = max(r, g, b)
     if mx > max_v:
         k = max_v / mx
@@ -116,18 +207,17 @@ def soften_color(rgb, max_v=0.78, sat_keep=0.82):
     b = lum + (b - lum) * sat_keep
     return (r, g, b)
 
+
 def upgrade_character_mesh(mesh_obj, fname, tex_dir):
     bpy.context.view_layer.objects.active = mesh_obj
     mesh_obj.select_set(True)
 
-    # Weld duplicate seam vertices & fix normals before subdividing
     bpy.ops.object.mode_set(mode="EDIT")
     bpy.ops.mesh.select_all(action="SELECT")
     bpy.ops.mesh.remove_doubles(threshold=0.0002)
     bpy.ops.mesh.normals_make_consistent(inside=False)
     bpy.ops.object.mode_set(mode="OBJECT")
 
-    # Crease edges between different material zones so clothing seams, cuffs, shoes & eyes stay tailored
     bm = bmesh.new()
     bm.from_mesh(mesh_obj.data)
     crease_layer = bm.edges.layers.float.get("crease_edge") or bm.edges.layers.float.new("crease_edge")
@@ -137,7 +227,6 @@ def upgrade_character_mesh(mesh_obj, fname, tex_dir):
     bm.to_mesh(mesh_obj.data)
     bm.free()
 
-    # Catmull-Clark Subdivision Level 1 (above Armature modifier so bone skinning weights interpolate cleanly)
     sub = mesh_obj.modifiers.new(name="Subsurf", type="SUBSURF")
     sub.levels = 1
     sub.render_levels = 1
@@ -145,11 +234,12 @@ def upgrade_character_mesh(mesh_obj, fname, tex_dir):
     bpy.ops.object.modifier_apply(modifier="Subsurf")
     bpy.ops.object.shade_smooth()
 
-    # Clean Smart UV Unwrap
     bpy.ops.object.mode_set(mode="EDIT")
     bpy.ops.mesh.select_all(action="SELECT")
     bpy.ops.uv.smart_project(angle_limit=1.15, island_margin=0.015)
     bpy.ops.object.mode_set(mode="OBJECT")
+
+    bake_vertex_cavity_ao(mesh_obj, strength=0.22, floor_darkening=0.0)
 
     is_suit = "Suit" in fname
     for mat in mesh_obj.data.materials:
@@ -157,25 +247,29 @@ def upgrade_character_mesh(mesh_obj, fname, tex_dir):
             continue
         mname = mat.name.lower()
         orig = get_orig_color(mat)
-        tint = soften_color(orig, max_v=0.82, sat_keep=0.86)
+        tint = soften_color(orig, max_v=0.80, sat_keep=0.88)
         if "skin" in mname:
-            # Keep rich realistic skin tones with epidermal pore texture
-            skin_tint = (max(0.20, min(0.88, orig[0] * 1.15)), max(0.13, min(0.72, orig[1] * 1.12)), max(0.09, min(0.62, orig[2] * 1.10)))
-            build_pbr_material(mat, tex_dir, "skin", skin_tint, uv_scale=4.5, normal_strength=0.45)
+            skin_tint = (
+                max(0.26, min(0.86, orig[0] * 1.15)),
+                max(0.18, min(0.72, orig[1] * 1.12)),
+                max(0.13, min(0.62, orig[2] * 1.10)),
+            )
+            build_pbr_material(mat, tex_dir, "skin", skin_tint, uv_scale=4.0, normal_strength=0.32)
         elif "eye" in mname and "brow" not in mname:
-            build_pbr_material(mat, tex_dir, "eye", (0.95, 0.95, 0.95), uv_scale=1.0, normal_strength=0.25)
+            build_pbr_material(mat, tex_dir, "eye", (0.94, 0.94, 0.94), uv_scale=1.0, normal_strength=0.18, roughness_override=0.15)
         elif "hair" in mname or "brow" in mname:
-            build_pbr_material(mat, tex_dir, "hair", tint, uv_scale=5.0, normal_strength=0.70)
+            build_pbr_material(mat, tex_dir, "hair", tint, uv_scale=5.0, normal_strength=0.55)
         elif "shoe" in mname:
-            build_pbr_material(mat, tex_dir, "leather", soften_color(orig, max_v=0.55), uv_scale=5.0, normal_strength=0.75)
+            build_pbr_material(mat, tex_dir, "leather", soften_color(orig, max_v=0.52), uv_scale=4.5, normal_strength=0.65)
         elif "pant" in mname:
             tset = "cloth_suit" if is_suit else "cloth_denim"
-            build_pbr_material(mat, tex_dir, tset, tint, uv_scale=6.0, normal_strength=0.65)
+            build_pbr_material(mat, tex_dir, tset, tint, uv_scale=6.5, normal_strength=0.50)
         elif "jacket" in mname:
-            build_pbr_material(mat, tex_dir, "leather", tint, uv_scale=5.5, normal_strength=0.60)
+            build_pbr_material(mat, tex_dir, "leather", tint, uv_scale=5.0, normal_strength=0.50)
         else:
             tset = "cloth_suit" if is_suit else "cloth_cotton"
-            build_pbr_material(mat, tex_dir, tset, tint, uv_scale=6.0, normal_strength=0.60)
+            build_pbr_material(mat, tex_dir, tset, tint, uv_scale=6.5, normal_strength=0.45)
+
 
 def upgrade_gun_mesh(mesh_obj, fname, tex_dir, is_animated):
     bpy.context.view_layer.objects.active = mesh_obj
@@ -187,9 +281,8 @@ def upgrade_gun_mesh(mesh_obj, fname, tex_dir, is_animated):
     bpy.ops.mesh.normals_make_consistent(inside=False)
     bpy.ops.object.mode_set(mode="OBJECT")
 
-    # Chamfered beveled edges for realistic specular highlights on receivers/slides
     bev = mesh_obj.modifiers.new(name="Bevel", type="BEVEL")
-    bev.width = 0.024 if is_animated else 0.012
+    bev.width = 0.020 if is_animated else 0.011
     bev.segments = 2
     bev.limit_method = "ANGLE"
     bev.angle_limit = 0.55
@@ -206,35 +299,37 @@ def upgrade_gun_mesh(mesh_obj, fname, tex_dir, is_animated):
         wn.keep_sharp = True
         bpy.ops.object.modifier_apply(modifier="WeightedNormal")
 
-    bpy.ops.object.mode_set(mode="EDIT")
-    bpy.ops.mesh.select_all(action="SELECT")
-    bpy.ops.uv.smart_project(angle_limit=1.15, island_margin=0.015)
-    bpy.ops.object.mode_set(mode="OBJECT")
+    # World-object texel-consistent box UV projection -> zero stretched metallic stripes!
+    dims = mesh_obj.dimensions
+    ref_len = max(dims.x, dims.y, dims.z, 1.0)
+    project_box_uv(mesh_obj, units_per_tile=ref_len * 0.35)
+    bake_vertex_cavity_ao(mesh_obj, strength=0.35, floor_darkening=0.0)
 
     for mat in mesh_obj.data.materials:
         if not mat:
             continue
         mn = mat.name.lower()
         if "wood" in mn:
-            tint = (0.72, 0.52, 0.36) if "dark" in mn else (0.95, 0.78, 0.58)
-            build_pbr_material(mat, tex_dir, "walnut", tint, uv_scale=4.5, normal_strength=0.65)
+            tint = (0.68, 0.48, 0.32) if "dark" in mn else (0.88, 0.70, 0.50)
+            build_pbr_material(mat, tex_dir, "walnut", tint, uv_scale=1.2, normal_strength=0.60)
         elif "bulletyellow" in mn or "bullettip" in mn or "material.003" in mn:
-            build_pbr_material(mat, tex_dir, "brass", (0.92, 0.76, 0.34), uv_scale=3.0, normal_strength=0.4)
+            build_pbr_material(mat, tex_dir, "brass", (0.90, 0.74, 0.34), uv_scale=1.0, normal_strength=0.30)
         elif "bulletorange" in mn or "bulletred" in mn:
-            build_pbr_material(mat, tex_dir, "brass", (0.78, 0.34, 0.20), uv_scale=3.0, normal_strength=0.4)
+            build_pbr_material(mat, tex_dir, "brass", (0.76, 0.34, 0.20), uv_scale=1.0, normal_strength=0.30)
         elif "barrel" in mn or "muzzle" in mn or "lightmetal" in mn:
-            build_pbr_material(mat, tex_dir, "chrome", (0.58, 0.61, 0.65), uv_scale=4.5, normal_strength=0.45)
+            build_pbr_material(mat, tex_dir, "chrome", (0.64, 0.67, 0.70), uv_scale=1.4, normal_strength=0.35)
         elif "green" in mn:
-            build_pbr_material(mat, tex_dir, "polymer", (0.20, 0.27, 0.16), uv_scale=6.0, normal_strength=0.70)
+            build_pbr_material(mat, tex_dir, "polymer", (0.22, 0.28, 0.18), uv_scale=1.6, normal_strength=0.55)
         elif "glass" in mn:
-            build_pbr_material(mat, tex_dir, "glass", (0.35, 0.55, 0.72), uv_scale=2.0, normal_strength=0.2)
+            build_pbr_material(mat, tex_dir, "glass", (0.30, 0.58, 0.75), uv_scale=1.0, normal_strength=0.15,
+                               emissive_rgb=(0.15, 0.55, 0.22), emissive_strength=0.4)
         elif "darkermetal" in mn or "darkmetal" in mn or "black" in mn or "magazine" in mn or "maindark" in mn or "material.004" in mn:
-            build_pbr_material(mat, tex_dir, "blued_steel", (0.19, 0.21, 0.24), uv_scale=5.0, normal_strength=0.55)
+            build_pbr_material(mat, tex_dir, "blued_steel", (0.22, 0.24, 0.27), uv_scale=1.6, normal_strength=0.40)
         elif "material.001" in mn or "main" in mn or "grey" in mn:
-            build_pbr_material(mat, tex_dir, "polymer", (0.18, 0.19, 0.21), uv_scale=6.5, normal_strength=0.70)
+            build_pbr_material(mat, tex_dir, "polymer", (0.20, 0.21, 0.24), uv_scale=1.8, normal_strength=0.55)
         else:
-            # Metal / Trigger / Receiver
-            build_pbr_material(mat, tex_dir, "gunmetal", (0.38, 0.41, 0.45), uv_scale=5.0, normal_strength=0.55)
+            build_pbr_material(mat, tex_dir, "gunmetal", (0.44, 0.46, 0.50), uv_scale=1.5, normal_strength=0.42)
+
 
 def upgrade_building_mesh(mesh_obj, fname, tex_dir):
     bpy.context.view_layer.objects.active = mesh_obj
@@ -261,34 +356,40 @@ def upgrade_building_mesh(mesh_obj, fname, tex_dir):
     wn.keep_sharp = True
     bpy.ops.object.modifier_apply(modifier="WeightedNormal")
 
-    bpy.ops.object.mode_set(mode="EDIT")
-    bpy.ops.mesh.select_all(action="SELECT")
-    bpy.ops.uv.smart_project(angle_limit=1.15, island_margin=0.015)
-    bpy.ops.object.mode_set(mode="OBJECT")
+    # World-metric box UV projection -> consistent brick/stucco/shingle sizes across all facades!
+    project_box_uv(mesh_obj, units_per_tile=1.1)
+    bake_vertex_cavity_ao(mesh_obj, strength=0.34, floor_darkening=0.22)
 
     for mat in mesh_obj.data.materials:
         if not mat:
             continue
         mn = mat.name.lower()
         orig = get_orig_color(mat)
-        tint = soften_color(orig, max_v=0.72, sat_keep=0.76)
+        tint = soften_color(orig, max_v=0.68, sat_keep=0.78)
         if "brick" in mn:
-            build_pbr_material(mat, tex_dir, "brick", (0.58, 0.28, 0.21), uv_scale=7.0, normal_strength=0.95)
+            build_pbr_material(mat, tex_dir, "brick", (0.58, 0.28, 0.20), uv_scale=1.0, normal_strength=0.90)
         elif "darkred" in mn:
-            build_pbr_material(mat, tex_dir, "shingle", (0.48, 0.18, 0.16), uv_scale=7.5, normal_strength=0.90)
+            build_pbr_material(mat, tex_dir, "shingle", (0.46, 0.18, 0.16), uv_scale=1.15, normal_strength=0.85)
         elif "darkgrey" in mn:
-            build_pbr_material(mat, tex_dir, "shingle", (0.20, 0.21, 0.23), uv_scale=7.5, normal_strength=0.90)
+            build_pbr_material(mat, tex_dir, "shingle", (0.20, 0.22, 0.25), uv_scale=1.15, normal_strength=0.85)
         elif "brown" in mn:
-            build_pbr_material(mat, tex_dir, "timber", (0.44, 0.30, 0.19), uv_scale=6.0, normal_strength=0.80)
+            build_pbr_material(mat, tex_dir, "timber", (0.44, 0.29, 0.18), uv_scale=1.0, normal_strength=0.75)
         elif "lightblue" in mn or "whiteblue" in mn:
-            build_pbr_material(mat, tex_dir, "glass", (0.36, 0.48, 0.60), uv_scale=3.0, normal_strength=0.25, emissive_rgb=(0.24, 0.20, 0.12))
+            # Warm inhabited golden window glow + reflection
+            build_pbr_material(
+                mat, tex_dir, "glass", (0.48, 0.60, 0.72), uv_scale=0.6, normal_strength=0.20,
+                emissive_rgb=(0.95, 0.68, 0.30), emissive_strength=1.15
+            )
         elif "greyblue" in mn:
-            build_pbr_material(mat, tex_dir, "concrete", (0.34, 0.38, 0.42), uv_scale=6.5, normal_strength=0.75)
+            build_pbr_material(mat, tex_dir, "granite_ashlar", (0.36, 0.40, 0.44), uv_scale=0.9, normal_strength=0.75)
         elif "grey" in mn:
-            build_pbr_material(mat, tex_dir, "concrete", tint, uv_scale=6.5, normal_strength=0.80)
+            build_pbr_material(mat, tex_dir, "concrete", soften_color(orig, max_v=0.58), uv_scale=0.85, normal_strength=0.75)
+        elif "lightyellow" in mn or "beige" in mn:
+            build_pbr_material(mat, tex_dir, "stucco", (0.64, 0.59, 0.50), uv_scale=0.85, normal_strength=0.72)
         else:
-            # White / Beige / LightYellow -> weathered stucco plaster
-            build_pbr_material(mat, tex_dir, "stucco", tint, uv_scale=6.5, normal_strength=0.75)
+            # Crisp stone-white plaster (not blown-out blinding pure white!)
+            build_pbr_material(mat, tex_dir, "stucco", (0.66, 0.65, 0.62), uv_scale=0.85, normal_strength=0.72)
+
 
 def convert_ngons_to_tris(mesh_obj):
     bpy.context.view_layer.objects.active = mesh_obj
@@ -298,6 +399,7 @@ def convert_ngons_to_tris(mesh_obj):
     bpy.ops.mesh.select_face_by_sides(number=4, type="GREATER")
     bpy.ops.mesh.quads_convert_to_tris(quad_method="BEAUTY", ngon_method="BEAUTY")
     bpy.ops.object.mode_set(mode="OBJECT")
+
 
 def process_one(cat, fbx_path, tex_dir, out_glb_path):
     clear_scene()
@@ -335,6 +437,7 @@ def process_one(cat, fbx_path, tex_dir, out_glb_path):
     )
     size_kb = os.path.getsize(out_glb_path) // 1024
     print(f"UPGRADED [{cat}] {fname}: verts {before_verts} -> {after_verts}, anims={len(anims)}, size={size_kb}KB")
+
 
 if __name__ == "__main__":
     argv = sys.argv

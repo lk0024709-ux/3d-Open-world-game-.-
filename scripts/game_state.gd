@@ -25,15 +25,14 @@ const CHARACTER_OPTIONS := [
 var selected_character_index: int = 0
 var mouse_sensitivity: float = 0.0022
 var base_fov: float = 75.0
-var day_night_speed: float = 0.0045 # full cycle ~220 seconds
-var time_of_day: float = 0.295 # starts at scenic golden morning sun angle
+var day_night_speed: float = 0.0038
+var time_of_day: float = 0.315 # crisp golden late-morning valley sun
 
 var is_game_started: bool = false
 var is_paused: bool = false
 var is_game_over: bool = false
 var is_third_person: bool = false
 
-# Mobile / Touch Controls State (consumed by Player, driven by TouchControls)
 var touch_controls_enabled: bool = false
 var touch_move_vec: Vector2 = Vector2.ZERO
 var touch_sprint: bool = false
@@ -56,19 +55,15 @@ var kills: int = 0
 var pickups_collected: int = 0
 
 var current_weapon_slot: int = 0
-
-# 6 FPS weapons mapped to the Animated FPS Guns GLB assets
 var weapons: Array[Dictionary] = []
-
-# Outpost missions tracked dynamically by WorldBuilder & HUD
 var outposts: Array[Dictionary] = []
 var all_outposts_cleared: bool = false
 
-# Live references for Minimap & HUD (populated by world/player)
 var player_node: Node3D = null
 var active_enemies: Array[Node3D] = []
 var active_npcs: Array[Node3D] = []
 var active_pickups: Array[Node3D] = []
+var active_barrels: Array[Node3D] = []
 var building_footprints: Array[Dictionary] = []
 
 func _ready() -> void:
@@ -88,10 +83,10 @@ func reset_run() -> void:
 		{
 			"id": "pistol",
 			"name": "Tactical Pistol",
-			"damage": 26.0,
-			"fire_rate": 0.22,
+			"damage": 28.0,
+			"fire_rate": 0.21,
 			"range": 95.0,
-			"spread": 0.008,
+			"spread": 0.007,
 			"pellets": 1,
 			"mag_size": 15,
 			"mag": 15,
@@ -100,17 +95,21 @@ func reset_run() -> void:
 			"reload_time": 1.15,
 			"auto": false,
 			"ads_fov": 62.0,
-			"recoil": 0.028,
+			"recoil": 0.026,
 			"unlocked": true,
 			"fps_model": "res://assets/models/fps_guns/Pistol.glb",
+			"fps_rot": Vector3(0, 90, 0),
+			"fps_scale": 0.028,
+			"fps_offset": Vector3(0.0, 0.02, -0.05),
+			"arm_style": "pistol",
 			"tps_model": "res://assets/models/guns_pack/Pistol_1.glb",
 			"sound": "pistol",
 		},
 		{
 			"id": "revolver",
 			"name": "Heavy Revolver",
-			"damage": 52.0,
-			"fire_rate": 0.45,
+			"damage": 56.0,
+			"fire_rate": 0.44,
 			"range": 120.0,
 			"spread": 0.005,
 			"pellets": 1,
@@ -121,19 +120,23 @@ func reset_run() -> void:
 			"reload_time": 1.45,
 			"auto": false,
 			"ads_fov": 58.0,
-			"recoil": 0.055,
-			"unlocked": false,
+			"recoil": 0.050,
+			"unlocked": true,
 			"fps_model": "res://assets/models/fps_guns/Revolver.glb",
+			"fps_rot": Vector3(0, 0, 0),
+			"fps_scale": 0.032,
+			"fps_offset": Vector3(0.0, 0.015, -0.06),
+			"arm_style": "pistol",
 			"tps_model": "res://assets/models/guns_pack/Revolver_1.glb",
 			"sound": "revolver",
 		},
 		{
 			"id": "p90",
 			"name": "P90 SMG",
-			"damage": 17.0,
+			"damage": 18.0,
 			"fire_rate": 0.085,
 			"range": 85.0,
-			"spread": 0.024,
+			"spread": 0.022,
 			"pellets": 1,
 			"mag_size": 45,
 			"mag": 45,
@@ -145,69 +148,85 @@ func reset_run() -> void:
 			"recoil": 0.016,
 			"unlocked": false,
 			"fps_model": "res://assets/models/fps_guns/P90.glb",
+			"fps_rot": Vector3(0, 0, 0),
+			"fps_scale": 0.038,
+			"fps_offset": Vector3(0.0, 0.015, -0.08),
+			"arm_style": "rifle",
 			"tps_model": "res://assets/models/guns_pack/SubmachineGun_1.glb",
 			"sound": "smg",
 		},
 		{
 			"id": "rifle",
 			"name": "Assault Rifle",
-			"damage": 28.0,
-			"fire_rate": 0.115,
-			"range": 140.0,
-			"spread": 0.014,
+			"damage": 30.0,
+			"fire_rate": 0.11,
+			"range": 145.0,
+			"spread": 0.012,
 			"pellets": 1,
 			"mag_size": 30,
 			"mag": 30,
 			"reserve": 120,
 			"reserve_max": 240,
-			"reload_time": 1.5,
+			"reload_time": 1.45,
 			"auto": true,
 			"ads_fov": 54.0,
-			"recoil": 0.022,
+			"recoil": 0.021,
 			"unlocked": true,
 			"fps_model": "res://assets/models/fps_guns/Rifle.glb",
+			"fps_rot": Vector3(0, 0, 0),
+			"fps_scale": 0.044,
+			"fps_offset": Vector3(0.0, 0.01, -0.10),
+			"arm_style": "rifle",
 			"tps_model": "res://assets/models/guns_pack/AssaultRifle_1.glb",
 			"sound": "rifle",
 		},
 		{
 			"id": "shotgun",
 			"name": "Combat Shotgun",
-			"damage": 18.0,
-			"fire_rate": 0.72,
+			"damage": 19.0,
+			"fire_rate": 0.70,
 			"range": 48.0,
-			"spread": 0.068,
+			"spread": 0.065,
 			"pellets": 7,
 			"mag_size": 8,
 			"mag": 8,
 			"reserve": 32,
 			"reserve_max": 64,
-			"reload_time": 1.65,
+			"reload_time": 1.55,
 			"auto": false,
 			"ads_fov": 64.0,
-			"recoil": 0.075,
+			"recoil": 0.068,
 			"unlocked": false,
 			"fps_model": "res://assets/models/fps_guns/Shotgun.glb",
+			"fps_rot": Vector3(0, 0, 0),
+			"fps_scale": 0.046,
+			"fps_offset": Vector3(0.0, 0.01, -0.11),
+			"arm_style": "rifle",
 			"tps_model": "res://assets/models/guns_pack/Shotgun_1.glb",
 			"sound": "shotgun",
 		},
 		{
 			"id": "sniper",
 			"name": "Marksman Sniper",
-			"damage": 110.0,
-			"fire_rate": 0.95,
-			"range": 280.0,
-			"spread": 0.0015,
+			"damage": 115.0,
+			"fire_rate": 0.90,
+			"range": 300.0,
+			"spread": 0.0012,
 			"pellets": 1,
 			"mag_size": 5,
 			"mag": 5,
 			"reserve": 20,
 			"reserve_max": 45,
-			"reload_time": 1.85,
+			"reload_time": 1.8,
 			"auto": false,
-			"ads_fov": 32.0,
-			"recoil": 0.085,
+			"ads_fov": 30.0,
+			"recoil": 0.080,
 			"unlocked": false,
 			"fps_model": "res://assets/models/fps_guns/SniperRifle.glb",
+			"fps_rot": Vector3(0, 0, 0),
+			"fps_scale": 0.046,
+			"fps_offset": Vector3(0.0, 0.015, -0.11),
+			"arm_style": "rifle",
 			"tps_model": "res://assets/models/guns_pack/SniperRifle_1.glb",
 			"sound": "sniper",
 		},
@@ -307,10 +326,27 @@ func update_outpost_progress() -> void:
 		all_outposts_cleared = true
 		score += 1000
 		emit_signal("score_changed", score, kills)
-		push_notice("ALL OUTPOSTS SECURED! Horizon District is yours! (+1000 pts)", Color(1.0, 0.85, 0.25))
+		push_notice("ALL OUTPOSTS SECURED! Horizon District liberated! (+1000 pts)", Color(1.0, 0.85, 0.25))
 	emit_signal("mission_updated")
 
-static func calibrate_realistic_materials(node: Node, is_metal_prop: bool = false) -> void:
+func get_nearest_active_objective(from_pos: Vector3) -> Dictionary:
+	var best_dist := 1e9
+	var best := {}
+	for op in outposts:
+		if not op["cleared"]:
+			var d := from_pos.distance_to(op["center"])
+			if d < best_dist:
+				best_dist = d
+				best = {"label": "%s (%d left)" % [op["name"], op["remaining"]], "pos": op["center"], "dist": d}
+	if best.is_empty():
+		for npc in active_npcs:
+			if is_instance_valid(npc) and npc.get("is_quest_giver"):
+				var d := from_pos.distance_to(npc.global_position)
+				best = {"label": "Report to Commander Vance", "pos": npc.global_position, "dist": d}
+				break
+	return best
+
+static func calibrate_realistic_materials(node: Node, _is_metal_prop: bool = false) -> void:
 	if node is MeshInstance3D:
 		var mi := node as MeshInstance3D
 		if mi.mesh:
@@ -318,25 +354,15 @@ static func calibrate_realistic_materials(node: Node, is_metal_prop: bool = fals
 				var mat := mi.get_active_material(s_idx)
 				if mat is StandardMaterial3D:
 					var sm := (mat as StandardMaterial3D).duplicate() as StandardMaterial3D
+					# Preserve Blender-baked PBR ORM/normal textures; only guard clipped albedo white
 					var c := sm.albedo_color
-					# Compress overly bright/clipped whites and soften hyper-saturated cartoon colors
 					var max_ch := maxf(c.r, maxf(c.g, c.b))
-					if max_ch > 0.78:
-						c = c * (0.76 / max_ch)
-					var lum := c.r * 0.299 + c.g * 0.587 + c.b * 0.114
-					c = Color(lum, lum, lum).lerp(c, 0.78)
-					sm.albedo_color = c
-					if is_metal_prop:
-						sm.roughness = clampf(sm.roughness, 0.30, 0.60)
-						sm.metallic_specular = 0.48
-					else:
-						sm.roughness = clampf(sm.roughness, 0.72, 0.94)
-						sm.metallic_specular = 0.22
-						var textures := TextureGen.get_textures()
-						if textures.has("wall_normal") and sm.normal_texture == null:
-							sm.normal_enabled = true
-							sm.normal_texture = textures["wall_normal"]
-							sm.normal_scale = 0.35
+					if max_ch > 0.88 and not sm.emission_enabled:
+						c = c * (0.86 / max_ch)
+						sm.albedo_color = c
+					if sm.albedo_texture == null:
+						sm.roughness = clampf(sm.roughness, 0.35 if _is_metal_prop else 0.78, 0.96)
+						sm.metallic_specular = 0.45 if _is_metal_prop else 0.18
 					mi.set_surface_override_material(s_idx, sm)
 	for child in node.get_children():
-		calibrate_realistic_materials(child, is_metal_prop)
+		calibrate_realistic_materials(child, _is_metal_prop)

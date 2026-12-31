@@ -1,0 +1,37 @@
+[remap]
+
+importer="texture"
+type="CompressedTexture2D"
+uid="uid://chyd2yvg6r2l4"
+path="res://.godot/imported/car_sedan_rubber_tire_normal.png-5566c3b58a390659942311c6a37e17d6.ctex"
+metadata={
+"vram_texture": false
+}
+generator_parameters={
+"md5": "49ade3f4633240ba29cbd6746053e861"
+}
+
+[deps]
+
+source_file="res://assets/models/props/car_sedan_rubber_tire_normal.png"
+dest_files=["res://.godot/imported/car_sedan_rubber_tire_normal.png-5566c3b58a390659942311c6a37e17d6.ctex"]
+
+[params]
+
+compress/mode=0
+compress/high_quality=false
+compress/lossy_quality=0.7
+compress/hdr_compression=1
+compress/normal_map=0
+compress/channel_pack=0
+mipmaps/generate=true
+mipmaps/limit=-1
+roughness/mode=0
+roughness/src_normal=""
+process/fix_alpha_border=true
+process/premult_alpha=false
+process/normal_map_invert_y=false
+process/hdr_as_srgb=false
+process/hdr_clamp_exposure=false
+process/size_limit=0
+detect_3d/compress_to=1

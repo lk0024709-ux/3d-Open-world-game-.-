@@ -40,7 +40,6 @@ static inline double val4(int x, int y, int z, int w, uint32_t seed) {
     return static_cast<double>(hash4(x, y, z, w, seed) & 0xFFFFu) / 65535.0;
 }
 
-// Seamless 4D value noise evaluated on a 2D torus (cos/sin u, cos/sin v)
 static double noise4d(double x, double y, double z, double w, uint32_t seed) {
     int ix = static_cast<int>(std::floor(x));
     int iy = static_cast<int>(std::floor(y));
@@ -89,7 +88,6 @@ static double tileable_fbm(double u, double v, double radius, int octaves, uint3
     return sum / norm;
 }
 
-// Tileable 2D cellular Voronoi (periodic over [0,1) x [0,1))
 static double tileable_voronoi(double u, double v, int cells, uint32_t seed) {
     double x = u * cells;
     double y = v * cells;
@@ -187,160 +185,205 @@ static void synthesize_material(const TexSpec& spec, const fs::path& out_dir) {
             double u = static_cast<double>(x) / sz;
             Vec3 col{0.8, 0.8, 0.8};
             double ao = 1.0;
-            double rough = 0.7;
+            double rough = 0.8;
             double metal = 0.0;
             double h = 0.5;
 
             if (spec.name == "skin") {
-                double macro = tileable_fbm(u, v, 1.8, 3, 101);
-                double pore = tileable_voronoi(u, v, 28, 109);
-                double micro = tileable_fbm(u, v, 8.0, 2, 113);
-                double tint = 0.88 + macro * 0.10 + (1.0 - pore) * 0.05;
-                col = {tint, tint * 0.96, tint * 0.94};
-                h = 0.5 + (1.0 - pore) * 0.12 + micro * 0.08;
-                ao = 0.92 + pore * 0.08;
-                rough = clamp01(0.48 + macro * 0.14 + (1.0 - pore) * 0.06);
+                double macro = tileable_fbm(u, v, 2.0, 4, 101);
+                double pore = tileable_voronoi(u, v, 36, 109);
+                double micro = tileable_fbm(u, v, 10.0, 2, 113);
+                double tint = 0.90 + macro * 0.08 + (1.0 - pore) * 0.04;
+                col = {tint, tint * 0.95, tint * 0.92};
+                h = 0.5 + (1.0 - pore) * 0.09 + micro * 0.05;
+                ao = 0.93 + pore * 0.07;
+                rough = clamp01(0.54 + macro * 0.12 + (1.0 - pore) * 0.06);
                 metal = 0.0;
             } else if (spec.name == "cloth_cotton") {
-                double warp = std::sin(u * 64.0 * TWO_PI) * 0.5 + 0.5;
-                double weft = std::sin(v * 64.0 * TWO_PI) * 0.5 + 0.5;
+                double warp = std::sin(u * 80.0 * TWO_PI) * 0.5 + 0.5;
+                double weft = std::sin(v * 80.0 * TWO_PI) * 0.5 + 0.5;
                 double weave = 0.5 * warp + 0.5 * weft;
-                double fold = tileable_fbm(u, v, 1.6, 4, 201);
-                double shade = 0.78 + weave * 0.14 + fold * 0.14;
+                double fold = tileable_fbm(u, v, 1.8, 4, 201);
+                double shade = 0.80 + weave * 0.10 + fold * 0.14;
                 col = {shade, shade, shade};
-                h = weave * 0.45 + fold * 0.55;
-                ao = 0.84 + weave * 0.16;
-                rough = clamp01(0.80 + (1.0 - weave) * 0.14);
+                h = weave * 0.35 + fold * 0.65;
+                ao = 0.86 + weave * 0.14;
+                rough = clamp01(0.84 + (1.0 - weave) * 0.12);
+                metal = 0.0;
             } else if (spec.name == "cloth_denim") {
-                double twill = std::sin((u * 48.0 + v * 48.0) * TWO_PI) * 0.5 + 0.5;
-                double cross = std::sin((u * 48.0 - v * 48.0) * TWO_PI) * 0.5 + 0.5;
-                double worn = tileable_fbm(u, v, 2.2, 4, 211);
-                double shade = 0.74 + twill * 0.16 + worn * 0.16;
+                double twill = std::sin((u * 64.0 + v * 64.0) * TWO_PI) * 0.5 + 0.5;
+                double cross = std::sin((u * 64.0 - v * 64.0) * TWO_PI) * 0.5 + 0.5;
+                double worn = tileable_fbm(u, v, 2.4, 4, 211);
+                double shade = 0.76 + twill * 0.13 + worn * 0.15;
                 col = {shade * 0.95, shade * 0.97, shade};
-                h = twill * 0.6 + cross * 0.2 + worn * 0.2;
-                ao = 0.80 + twill * 0.20;
-                rough = clamp01(0.82 + worn * 0.12);
+                h = twill * 0.55 + cross * 0.15 + worn * 0.30;
+                ao = 0.82 + twill * 0.18;
+                rough = clamp01(0.85 + worn * 0.10);
+                metal = 0.0;
             } else if (spec.name == "cloth_suit") {
-                double weave = (std::sin(u * 76.0 * TWO_PI) * std::sin(v * 76.0 * TWO_PI)) * 0.5 + 0.5;
-                double f = tileable_fbm(u, v, 2.0, 3, 223);
-                double shade = 0.80 + weave * 0.10 + f * 0.10;
+                double weave = (std::sin(u * 96.0 * TWO_PI) * std::sin(v * 96.0 * TWO_PI)) * 0.5 + 0.5;
+                double f = tileable_fbm(u, v, 2.0, 4, 223);
+                double shade = 0.82 + weave * 0.08 + f * 0.10;
                 col = {shade, shade, shade};
-                h = weave * 0.35 + f * 0.65;
-                ao = 0.88 + weave * 0.12;
-                rough = clamp01(0.70 + weave * 0.12);
+                h = weave * 0.30 + f * 0.70;
+                ao = 0.89 + weave * 0.11;
+                rough = clamp01(0.74 + weave * 0.12);
+                metal = 0.0;
             } else if (spec.name == "leather") {
-                double cell = tileable_voronoi(u, v, 22, 307);
-                double crease = tileable_fbm(u, v, 2.5, 4, 311);
-                double shade = 0.74 + (1.0 - cell) * 0.16 + crease * 0.14;
+                double cell = tileable_voronoi(u, v, 30, 307);
+                double crease = tileable_fbm(u, v, 2.8, 4, 311);
+                double shade = 0.76 + (1.0 - cell) * 0.14 + crease * 0.14;
                 col = {shade, shade * 0.97, shade * 0.94};
-                h = (1.0 - cell) * 0.65 + crease * 0.35;
-                ao = 0.76 + (1.0 - cell) * 0.24;
-                rough = clamp01(0.38 + cell * 0.26 + crease * 0.12);
+                h = (1.0 - cell) * 0.60 + crease * 0.40;
+                ao = 0.78 + (1.0 - cell) * 0.22;
+                rough = clamp01(0.45 + cell * 0.24 + crease * 0.10);
+                metal = 0.0;
             } else if (spec.name == "hair") {
-                double strand = tileable_fbm(u * 4.0, v * 0.35, 3.0, 4, 401);
-                double fine = std::sin(u * 90.0 * TWO_PI + strand * 4.0) * 0.5 + 0.5;
-                double shade = 0.68 + strand * 0.22 + fine * 0.15;
+                double strand = tileable_fbm(u * 4.0, v * 0.5, 3.0, 4, 401);
+                double fine = std::sin(u * 96.0 * TWO_PI + strand * 3.0) * 0.5 + 0.5;
+                double shade = 0.70 + strand * 0.20 + fine * 0.12;
                 col = {shade, shade * 0.98, shade * 0.95};
-                h = fine * 0.6 + strand * 0.4;
-                ao = 0.75 + fine * 0.25;
-                rough = clamp01(0.34 + (1.0 - fine) * 0.24);
+                h = fine * 0.5 + strand * 0.5;
+                ao = 0.78 + fine * 0.22;
+                rough = clamp01(0.42 + (1.0 - fine) * 0.22);
+                metal = 0.0;
             } else if (spec.name == "eye") {
                 double d = std::hypot(u - 0.5, v - 0.5);
                 double radial = tileable_fbm(std::atan2(v - 0.5, u - 0.5) / TWO_PI + 0.5, d * 2.0, 2.0, 3, 419);
-                col = lerp3({0.18, 0.24, 0.30}, {0.82, 0.80, 0.78}, clamp01((d - 0.22) * 5.0));
-                if (d < 0.14) col = {0.04, 0.04, 0.05};
-                else if (d < 0.26) col = col * (0.75 + radial * 0.4);
-                h = 0.5 + (d < 0.26 ? 0.15 : 0.0);
-                rough = 0.12;
+                col = lerp3({0.18, 0.26, 0.34}, {0.86, 0.85, 0.83}, clamp01((d - 0.22) * 5.0));
+                if (d < 0.14) col = {0.03, 0.03, 0.04};
+                else if (d < 0.26) col = col * (0.78 + radial * 0.38);
+                h = 0.5 + (d < 0.26 ? 0.12 : 0.0);
+                rough = 0.10;
+                metal = 0.0;
             } else if (spec.name == "gunmetal") {
-                double brush = tileable_fbm(u * 0.35, v * 3.5, 3.2, 4, 503);
-                double scratch = tileable_fbm(u * 1.2, v * 6.0, 4.0, 3, 509);
-                double shade = 0.70 + brush * 0.20 + scratch * 0.12;
+                // Fine isotropic parkerized steel micro-grain (no coarse zebra stripes!)
+                double macro = tileable_fbm(u, v, 3.5, 4, 503);
+                double micro = tileable_fbm(u, v, 14.0, 3, 509);
+                double bead = tileable_voronoi(u, v, 64, 511);
+                double shade = 0.78 + macro * 0.10 + (1.0 - bead) * 0.06 + micro * 0.05;
                 col = {shade * 0.96, shade * 0.98, shade};
-                h = brush * 0.65 + scratch * 0.35;
-                ao = 0.84 + brush * 0.16;
-                rough = clamp01(0.28 + brush * 0.18);
-                metal = 0.88;
+                h = micro * 0.55 + (1.0 - bead) * 0.30 + macro * 0.15;
+                ao = 0.88 + micro * 0.12;
+                rough = clamp01(0.32 + micro * 0.14 + macro * 0.08);
+                metal = 0.82;
             } else if (spec.name == "blued_steel") {
-                double brush = tileable_fbm(u * 0.4, v * 3.2, 3.0, 4, 521);
-                double shade = 0.66 + brush * 0.22;
-                col = {shade * 0.90, shade * 0.94, shade};
-                h = brush;
-                ao = 0.82 + brush * 0.18;
-                rough = clamp01(0.24 + brush * 0.16);
-                metal = 0.90;
+                // Subtle satin gun-blue steel patina without directional smear
+                double macro = tileable_fbm(u, v, 3.0, 4, 521);
+                double grain = tileable_fbm(u, v, 12.0, 3, 523);
+                double shade = 0.72 + macro * 0.12 + grain * 0.08;
+                col = {shade * 0.88, shade * 0.93, shade};
+                h = macro * 0.45 + grain * 0.55;
+                ao = 0.86 + grain * 0.14;
+                rough = clamp01(0.26 + grain * 0.12 + macro * 0.08);
+                metal = 0.86;
             } else if (spec.name == "chrome") {
-                double lathe = std::sin(v * 64.0 * TWO_PI) * 0.5 + 0.5;
-                double f = tileable_fbm(u, v * 2.0, 2.2, 3, 541);
-                double shade = 0.82 + lathe * 0.08 + f * 0.10;
+                double fine = tileable_fbm(u, v, 6.0, 3, 541);
+                double micro = tileable_fbm(u, v, 16.0, 2, 547);
+                double shade = 0.85 + fine * 0.08 + micro * 0.04;
                 col = {shade, shade, shade};
-                h = lathe * 0.4 + f * 0.6;
-                ao = 0.90 + lathe * 0.10;
-                rough = clamp01(0.14 + f * 0.10);
-                metal = 0.96;
+                h = fine * 0.5 + micro * 0.5;
+                ao = 0.92 + fine * 0.08;
+                rough = clamp01(0.16 + fine * 0.08);
+                metal = 0.92;
             } else if (spec.name == "walnut") {
-                double warp = tileable_fbm(u, v, 1.8, 3, 601) * 4.5;
-                double ring = std::sin((u * 12.0 + warp) * TWO_PI) * 0.5 + 0.5;
-                double pore = tileable_fbm(u * 2.8, v * 0.4, 3.0, 4, 607);
-                col = lerp3({0.46, 0.27, 0.16}, {0.82, 0.54, 0.34}, clamp01(ring * 0.65 + pore * 0.35));
-                h = ring * 0.5 + pore * 0.5;
-                ao = 0.80 + ring * 0.20;
-                rough = clamp01(0.42 + (1.0 - ring) * 0.24);
+                double warp = tileable_fbm(u, v, 2.0, 3, 601) * 3.8;
+                double ring = std::sin((u * 10.0 + warp) * TWO_PI) * 0.5 + 0.5;
+                double pore = tileable_fbm(u * 2.0, v * 0.5, 3.5, 4, 607);
+                col = lerp3({0.42, 0.24, 0.14}, {0.78, 0.50, 0.30}, clamp01(ring * 0.60 + pore * 0.40));
+                h = ring * 0.45 + pore * 0.55;
+                ao = 0.82 + ring * 0.18;
+                rough = clamp01(0.48 + (1.0 - ring) * 0.22);
+                metal = 0.0;
             } else if (spec.name == "polymer") {
-                double stipple = tileable_voronoi(u, v, 36, 631);
-                double n = tileable_fbm(u, v, 2.0, 3, 641);
-                double shade = 0.68 + (1.0 - stipple) * 0.20 + n * 0.10;
+                double stipple = tileable_voronoi(u, v, 48, 631);
+                double n = tileable_fbm(u, v, 3.0, 3, 641);
+                double shade = 0.72 + (1.0 - stipple) * 0.14 + n * 0.10;
                 col = {shade, shade, shade};
-                h = 1.0 - stipple * 0.85;
-                ao = 0.72 + (1.0 - stipple) * 0.28;
-                rough = clamp01(0.58 + stipple * 0.24);
+                h = 1.0 - stipple * 0.70;
+                ao = 0.76 + (1.0 - stipple) * 0.24;
+                rough = clamp01(0.68 + stipple * 0.18);
+                metal = 0.0;
             } else if (spec.name == "brass") {
-                double f = tileable_fbm(u, v, 2.2, 3, 653);
-                double shade = 0.82 + f * 0.16;
+                double f = tileable_fbm(u, v, 3.0, 3, 653);
+                double shade = 0.84 + f * 0.14;
                 col = {0.92 * shade, 0.72 * shade, 0.30 * shade};
                 h = f;
-                rough = clamp01(0.18 + f * 0.12);
-                metal = 0.94;
+                rough = clamp01(0.20 + f * 0.10);
+                metal = 0.90;
             } else if (spec.name == "stucco") {
-                double plaster = tileable_fbm(u, v, 3.0, 5, 701);
-                double grit = tileable_voronoi(u, v, 24, 709);
-                double shade = 0.76 + plaster * 0.18 + grit * 0.08;
-                col = {shade, shade * 0.99, shade * 0.96};
-                h = plaster * 0.75 + grit * 0.25;
-                ao = 0.82 + plaster * 0.18;
-                rough = clamp01(0.84 + grit * 0.10);
+                double plaster = tileable_fbm(u, v, 3.2, 5, 701);
+                double weather = tileable_fbm(u, v, 1.4, 3, 703);
+                double grit = tileable_voronoi(u, v, 32, 709);
+                double shade = 0.76 + plaster * 0.15 + weather * 0.10 + grit * 0.04;
+                col = {shade, shade * 0.985, shade * 0.95};
+                h = plaster * 0.70 + grit * 0.30;
+                ao = 0.84 + plaster * 0.16;
+                rough = clamp01(0.86 + grit * 0.09);
+                metal = 0.0;
             } else if (spec.name == "brick") {
-                int rows = 8, cols = 4;
+                int rows = 10, cols = 5;
                 double ry = v * rows;
                 int row = static_cast<int>(std::floor(ry));
                 double gy = ry - row;
                 double rx = u * cols + (row % 2 ? 0.5 : 0.0);
                 int col_i = static_cast<int>(std::floor(rx));
                 double gx = rx - col_i;
-                bool mortar = (gy < 0.10 || gy > 0.90 || gx < 0.06 || gx > 0.94);
-                double grain = tileable_fbm(u, v, 3.2, 4, 733);
-                double var = static_cast<double>(hash4(col_i % cols, row % rows, 7, 13, 739) & 0xFFu) / 255.0;
+                bool mortar = (gy < 0.11 || gy > 0.89 || gx < 0.06 || gx > 0.94);
+                double grain = tileable_fbm(u, v, 4.0, 4, 733);
+                double var = static_cast<double>(hash4((col_i % cols + cols) % cols, (row % rows + rows) % rows, 7, 13, 739) & 0xFFu) / 255.0;
                 if (mortar) {
-                    col = {0.58 + grain * 0.12, 0.57 + grain * 0.12, 0.55 + grain * 0.12};
-                    h = 0.18 + grain * 0.12;
-                    ao = 0.65;
+                    col = {0.60 + grain * 0.12, 0.58 + grain * 0.12, 0.55 + grain * 0.12};
+                    h = 0.16 + grain * 0.12;
+                    ao = 0.68;
                     rough = 0.95;
                 } else {
-                    double b = 0.68 + var * 0.22 + grain * 0.14;
-                    col = {b, b * 0.90, b * 0.86};
-                    h = 0.65 + grain * 0.30;
+                    double b = 0.66 + var * 0.24 + grain * 0.14;
+                    col = {b, b * 0.88, b * 0.82};
+                    h = 0.62 + grain * 0.34;
                     ao = 0.88 + grain * 0.12;
                     rough = 0.88;
                 }
+                metal = 0.0;
             } else if (spec.name == "concrete") {
-                double n1 = tileable_fbm(u, v, 2.8, 5, 751);
-                double pit = tileable_voronoi(u, v, 20, 757);
-                bool seam = (std::fmod(v * 2.0, 1.0) < 0.025) || (std::fmod(u * 2.0, 1.0) < 0.02);
-                double shade = 0.72 + n1 * 0.20 + (seam ? -0.16 : 0.0);
-                col = {shade, shade, shade};
-                h = n1 * 0.7 + pit * 0.2 + (seam ? -0.25 : 0.0);
-                ao = seam ? 0.62 : (0.82 + n1 * 0.18);
-                rough = 0.90;
+                double n1 = tileable_fbm(u, v, 3.0, 5, 751);
+                double pit = tileable_voronoi(u, v, 28, 757);
+                bool seam = (std::fmod(v * 2.0, 1.0) < 0.020) || (std::fmod(u * 2.0, 1.0) < 0.018);
+                double shade = 0.72 + n1 * 0.18 + (seam ? -0.18 : 0.0);
+                col = {shade, shade * 0.99, shade * 0.97};
+                h = n1 * 0.68 + pit * 0.22 + (seam ? -0.25 : 0.0);
+                ao = seam ? 0.60 : (0.83 + n1 * 0.17);
+                rough = 0.91;
+                metal = 0.0;
+            } else if (spec.name == "granite_ashlar") {
+                int rows = 6, cols = 3;
+                double ry = v * rows;
+                int row = static_cast<int>(std::floor(ry));
+                double gy = ry - row;
+                double rx = u * cols + (row % 2 ? 0.5 : 0.0);
+                int col_i = static_cast<int>(std::floor(rx));
+                double gx = rx - col_i;
+                bool joint = (gy < 0.07 || gy > 0.93 || gx < 0.04 || gx > 0.96);
+                double sp = tileable_voronoi(u, v, 56, 761);
+                double fbm = tileable_fbm(u, v, 4.0, 4, 769);
+                double var = static_cast<double>(hash4((col_i % cols + cols) % cols, (row % rows + rows) % rows, 5, 19, 773) & 0xFFu) / 255.0;
+                double shade = joint ? 0.38 : (0.58 + var * 0.14 + fbm * 0.16 + (1.0 - sp) * 0.08);
+                col = {shade * 0.96, shade * 0.98, shade};
+                h = joint ? 0.14 : (0.55 + fbm * 0.32 + (1.0 - sp) * 0.13);
+                ao = joint ? 0.58 : (0.84 + fbm * 0.16);
+                rough = 0.86;
+                metal = 0.0;
+            } else if (spec.name == "cliff_granite") {
+                double n1 = tileable_fbm(u, v, 2.5, 5, 787);
+                double n2 = tileable_fbm(u * 2.0, v * 0.7, 5.0, 4, 797);
+                double crack = tileable_voronoi(u, v, 14, 803);
+                double rock = 0.32 + n1 * 0.24 + n2 * 0.12 - (1.0 - crack) * 0.12;
+                double moss = clamp01((n1 - 0.56) * 3.8) * (1.0 - clamp01(std::abs(v - 0.5) * 1.4));
+                col = lerp3({rock * 0.96, rock * 0.92, rock * 0.88}, {0.16, 0.28, 0.12}, moss * 0.55);
+                h = n1 * 0.6 + crack * 0.3 + n2 * 0.1;
+                ao = 0.68 + crack * 0.32;
+                rough = 0.93;
+                metal = 0.0;
             } else if (spec.name == "shingle") {
                 int rows = 10, cols = 6;
                 double ry = v * rows;
@@ -349,30 +392,78 @@ static void synthesize_material(const TexSpec& spec, const fs::path& out_dir) {
                 double rx = u * cols + (row % 2 ? 0.5 : 0.0);
                 int col_i = static_cast<int>(std::floor(rx));
                 double gx = rx - col_i;
-                double grit = tileable_fbm(u, v, 4.0, 4, 809);
-                double tile_var = static_cast<double>(hash4(col_i % cols, row % rows, 3, 5, 811) & 0xFFu) / 255.0;
+                double grit = tileable_fbm(u, v, 4.5, 4, 809);
+                double tile_var = static_cast<double>(hash4((col_i % cols + cols) % cols, (row % rows + rows) % rows, 3, 5, 811) & 0xFFu) / 255.0;
                 bool gap = (gy < 0.09 || gx < 0.04);
-                double shade = gap ? 0.42 : (0.68 + tile_var * 0.18 + grit * 0.16 - gy * 0.12);
+                double shade = gap ? 0.40 : (0.68 + tile_var * 0.18 + grit * 0.15 - gy * 0.12);
                 col = {shade, shade, shade};
-                h = gap ? 0.12 : (0.45 + (1.0 - gy) * 0.40 + grit * 0.15);
+                h = gap ? 0.10 : (0.45 + (1.0 - gy) * 0.40 + grit * 0.15);
                 ao = gap ? 0.55 : (0.80 + (1.0 - gy) * 0.20);
                 rough = 0.88;
+                metal = 0.0;
             } else if (spec.name == "timber") {
                 double plank_y = std::fmod(v * 6.0, 1.0);
                 bool seam = plank_y < 0.04;
-                double grain = tileable_fbm(u * 0.4, v * 3.5, 3.0, 4, 853);
-                double shade = seam ? 0.38 : (0.68 + grain * 0.26);
-                col = {shade, shade * 0.92, shade * 0.85};
-                h = seam ? 0.15 : (0.55 + grain * 0.40);
-                ao = seam ? 0.60 : (0.84 + grain * 0.16);
-                rough = 0.84;
+                double grain = tileable_fbm(u * 0.5, v * 4.0, 3.2, 4, 853);
+                double shade = seam ? 0.34 : (0.66 + grain * 0.26);
+                col = {shade, shade * 0.89, shade * 0.80};
+                h = seam ? 0.12 : (0.55 + grain * 0.40);
+                ao = seam ? 0.58 : (0.84 + grain * 0.16);
+                rough = 0.85;
+                metal = 0.0;
+            } else if (spec.name == "pine_bark") {
+                double ridge = tileable_fbm(u * 3.0, v * 0.5, 3.5, 5, 877);
+                double flake = tileable_voronoi(u * 2.0, v, 18, 881);
+                double shade = 0.24 + ridge * 0.22 + flake * 0.08;
+                col = {shade * 1.15, shade * 0.85, shade * 0.62};
+                h = ridge * 0.65 + flake * 0.35;
+                ao = 0.62 + ridge * 0.38;
+                rough = 0.94;
+                metal = 0.0;
+            } else if (spec.name == "pine_needle") {
+                double needle = tileable_fbm(u * 2.5, v * 2.5, 6.0, 4, 887);
+                double clump = tileable_voronoi(u, v, 24, 893);
+                double g = 0.18 + needle * 0.16 + (1.0 - clump) * 0.08;
+                col = {g * 0.46, g * 1.08, g * 0.44};
+                h = needle * 0.5 + (1.0 - clump) * 0.5;
+                ao = 0.68 + needle * 0.32;
+                rough = 0.82;
+                metal = 0.0;
+            } else if (spec.name == "sandbag_burlap") {
+                double w1 = std::sin(u * 44.0 * TWO_PI) * 0.5 + 0.5;
+                double w2 = std::sin(v * 44.0 * TWO_PI) * 0.5 + 0.5;
+                double weave = 0.5 * w1 + 0.5 * w2;
+                double dirt = tileable_fbm(u, v, 2.5, 4, 901);
+                double s = 0.48 + weave * 0.14 + dirt * 0.16;
+                col = {s * 1.02, s * 0.92, s * 0.72};
+                h = weave * 0.55 + dirt * 0.45;
+                ao = 0.72 + weave * 0.28;
+                rough = 0.94;
+                metal = 0.0;
+            } else if (spec.name == "car_paint") {
+                double flake = tileable_voronoi(u, v, 96, 919);
+                double s = 0.88 + (1.0 - flake) * 0.10;
+                col = {s, s, s};
+                h = 0.5 + flake * 0.02;
+                ao = 0.96;
+                rough = 0.18;
+                metal = 0.68;
+            } else if (spec.name == "rubber_tire") {
+                double tread = std::sin(v * 28.0 * TWO_PI + std::abs(u - 0.5) * 8.0) > 0.25 ? 1.0 : 0.35;
+                double grain = tileable_fbm(u, v, 5.0, 3, 929);
+                double s = 0.12 + tread * 0.06 + grain * 0.04;
+                col = {s, s, s};
+                h = tread * 0.75 + grain * 0.25;
+                ao = 0.65 + tread * 0.35;
+                rough = 0.88;
+                metal = 0.0;
             } else if (spec.name == "glass") {
                 double grad = 0.72 + 0.18 * (1.0 - v);
                 double streak = tileable_fbm(u, v, 2.0, 2, 907);
-                col = {0.22 * grad + streak * 0.05, 0.32 * grad + streak * 0.06, 0.42 * grad + streak * 0.08};
+                col = {0.22 * grad + streak * 0.04, 0.34 * grad + streak * 0.05, 0.45 * grad + streak * 0.06};
                 h = 0.5 + streak * 0.02;
-                rough = 0.08;
-                metal = 0.35;
+                rough = 0.06;
+                metal = 0.25;
             }
 
             size_t idx = (static_cast<size_t>(y) * sz + x) * 3;
@@ -400,25 +491,32 @@ int main(int argc, char** argv) {
     fs::create_directories(out_dir);
 
     std::vector<TexSpec> specs = {
-        {"skin", 256, 1.4},
-        {"cloth_cotton", 256, 2.2},
-        {"cloth_denim", 256, 2.6},
-        {"cloth_suit", 256, 1.8},
-        {"leather", 256, 3.0},
-        {"hair", 256, 2.6},
-        {"eye", 128, 0.8},
-        {"gunmetal", 256, 2.2},
-        {"blued_steel", 256, 2.0},
-        {"chrome", 256, 1.4},
-        {"walnut", 256, 2.4},
-        {"polymer", 256, 3.2},
-        {"brass", 128, 1.2},
-        {"stucco", 256, 2.8},
-        {"brick", 256, 4.2},
-        {"concrete", 256, 3.0},
-        {"shingle", 256, 4.0},
-        {"timber", 256, 3.2},
-        {"glass", 128, 0.4},
+        {"skin", 512, 1.2},
+        {"cloth_cotton", 512, 2.0},
+        {"cloth_denim", 512, 2.4},
+        {"cloth_suit", 512, 1.6},
+        {"leather", 512, 2.8},
+        {"hair", 512, 2.4},
+        {"eye", 256, 0.8},
+        {"gunmetal", 512, 1.8},
+        {"blued_steel", 512, 1.6},
+        {"chrome", 512, 1.2},
+        {"walnut", 512, 2.4},
+        {"polymer", 512, 2.8},
+        {"brass", 256, 1.1},
+        {"stucco", 512, 2.6},
+        {"brick", 512, 4.2},
+        {"concrete", 512, 2.8},
+        {"granite_ashlar", 512, 3.6},
+        {"cliff_granite", 512, 4.5},
+        {"shingle", 512, 4.0},
+        {"timber", 512, 3.2},
+        {"pine_bark", 512, 4.4},
+        {"pine_needle", 512, 3.2},
+        {"sandbag_burlap", 512, 3.6},
+        {"car_paint", 256, 0.4},
+        {"rubber_tire", 256, 3.4},
+        {"glass", 256, 0.4},
     };
 
     unsigned int nthreads = std::max(2u, std::min(8u, std::thread::hardware_concurrency()));
@@ -437,7 +535,7 @@ int main(int argc, char** argv) {
     for (auto& th : pool) th.join();
 
     std::cout << "[C++ PBR TexGen] Synthesized " << specs.size()
-              << " PBR texture sets (" << specs.size() * 3 << " PNG maps) into "
+              << " 512px PBR texture sets (" << specs.size() * 3 << " PNG maps) into "
               << out_dir << " using " << nthreads << " threads.\n";
     return 0;
 }

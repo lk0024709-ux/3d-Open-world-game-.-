@@ -3,6 +3,7 @@
 build/
 *.apk
 asset_pipeline/bin/
+**/__pycache__/
 web_game/node_modules/
 web_game/dist/
 

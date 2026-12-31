@@ -54,7 +54,7 @@ function parseGlb(filePath) {
   };
 }
 
-const cats = ['characters_men', 'characters_women', 'fps_guns', 'guns_pack', 'buildings'];
+const cats = ['characters_men', 'characters_women', 'fps_guns', 'guns_pack', 'buildings', 'props'];
 const manifest = { generatedAt: new Date().toISOString(), threeRevision: THREE.REVISION, assets: {} };
 let totalModels = 0;
 let totalVerts = 0;

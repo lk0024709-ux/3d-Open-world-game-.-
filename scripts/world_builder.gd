@@ -4,34 +4,73 @@ extends Node3D
 
 const NPC_SCRIPT := preload("res://scripts/npc_character.gd")
 const PICKUP_SCRIPT := preload("res://scripts/pickup.gd")
+const BARREL_SCRIPT := preload("res://scripts/explosive_barrel.gd")
 
 const WORLD_HALF := 210.0
-const GRID_N := 72
+const GRID_N := 144
 const LAKE_CENTER := Vector2(126.0, 34.0)
-const LAKE_RADIUS := 28.0
+const LAKE_RADIUS := 30.0
 const WATER_LEVEL := -0.45
 
 func _ready() -> void:
 	rebuild_world()
 
+func _hash2(ix: int, iz: int) -> float:
+	var n := sin(float(ix) * 127.1 + float(iz) * 311.7) * 43758.5453123
+	return n - floor(n)
+
+func _vnoise(x: float, z: float) -> float:
+	var ix := int(floor(x))
+	var iz := int(floor(z))
+	var fx := x - float(ix)
+	var fz := z - float(iz)
+	fx = fx * fx * (3.0 - 2.0 * fx)
+	fz = fz * fz * (3.0 - 2.0 * fz)
+	var a := _hash2(ix, iz)
+	var b := _hash2(ix + 1, iz)
+	var c := _hash2(ix, iz + 1)
+	var d := _hash2(ix + 1, iz + 1)
+	return lerpf(lerpf(a, b, fx), lerpf(c, d, fx), fz)
+
+func _ridged_mountain(x: float, z: float) -> float:
+	var p := Vector2(x * 0.015, z * 0.015)
+	var v1 := 1.0 - absf(_vnoise(p.x, p.y) * 2.0 - 1.0)
+	var v2 := 1.0 - absf(_vnoise(p.x * 2.3 + 4.1, p.y * 2.3 - 2.7) * 2.0 - 1.0)
+	var v3 := 1.0 - absf(_vnoise(p.x * 4.8 - 1.9, p.y * 4.8 + 5.3) * 2.0 - 1.0)
+	return v1 * v1 * 0.58 + v2 * v2 * 0.28 + v3 * 0.14
+
 func get_terrain_height(x: float, z: float) -> float:
 	var max_abs := maxf(absf(x), absf(z))
+	var radial_d := Vector2(x, z).length()
 	var base_h := 0.0
-	if max_abs > 88.0:
-		var camp_d := Vector2(x + 104.0, z + 98.0).length()
-		var hill := sin(x * 0.032) * cos(z * 0.029) * 4.2 + sin((x + z) * 0.018) * 2.8
-		var radial_rise := clampf((max_abs - 88.0) / 68.0, 0.0, 1.0)
-		var edge_wall := pow(clampf((max_abs - 148.0) / 56.0, 0.0, 1.0), 1.65) * 24.0
-		base_h = (hill + 3.4) * radial_rise + edge_wall
-		if camp_d < 24.0:
-			var k := clampf((camp_d - 14.0) / 10.0, 0.0, 1.0)
-			base_h = lerpf(4.6, base_h, k)
 
-	# Smooth scenic alpine lake basin on East side
+	if max_abs > 92.0:
+		var roll := (_vnoise(x * 0.025 + 7.0, z * 0.025 + 3.0) - 0.35) * 8.0
+		var hill_k := clampf((max_abs - 92.0) / 42.0, 0.0, 1.0)
+		base_h = maxf(0.0, roll) * hill_k
+
+		# Dramatic jagged granite peaks strictly on far perimeter (r > 134m)
+		if radial_d > 134.0:
+			var ridge_k := pow(clampf((radial_d - 134.0) / 68.0, 0.0, 1.0), 1.38)
+			var mtn := _ridged_mountain(x, z) * 48.0
+			base_h += mtn * ridge_k
+
+		# Flatten Hilltop Raider Camp plateau cleanly at (-104, -98)
+		var camp_d := Vector2(x + 104.0, z + 98.0).length()
+		if camp_d < 24.0:
+			var ck := smoothstep(13.0, 24.0, camp_d)
+			base_h = lerpf(4.4, base_h, ck)
+
+	# Flattened scenic trail & cabin bluff overlooking the lake
+	var cabin_d := Vector2(x - 95.0, z - 22.0).length()
+	if cabin_d < 13.0:
+		base_h = lerpf(0.35, base_h, smoothstep(6.0, 13.0, cabin_d))
+
+	# Smooth alpine lake basin on East side
 	var lake_d := Vector2(x - LAKE_CENTER.x, z - LAKE_CENTER.y).length()
-	if lake_d < LAKE_RADIUS + 10.0:
-		var basin := clampf(1.0 - lake_d / (LAKE_RADIUS + 4.0), 0.0, 1.0)
-		base_h = lerpf(base_h, -3.4, smoothstep(0.0, 1.0, basin))
+	if lake_d < LAKE_RADIUS + 12.0:
+		var basin := clampf(1.0 - lake_d / (LAKE_RADIUS + 5.0), 0.0, 1.0)
+		base_h = lerpf(base_h, -3.6, smoothstep(0.0, 1.0, basin))
 	return base_h
 
 func rebuild_world() -> void:
@@ -42,6 +81,7 @@ func rebuild_world() -> void:
 	GameState.active_enemies.clear()
 	GameState.active_npcs.clear()
 	GameState.active_pickups.clear()
+	GameState.active_barrels.clear()
 	AutoGraphics.clear_grass_multimeshes()
 
 	var dn: Node = null
@@ -55,8 +95,9 @@ func rebuild_world() -> void:
 	_build_lake_and_dock(tex, dn)
 	_build_roads_and_plaza(tex)
 	_build_town_buildings()
+	_build_parked_vehicles_and_street_furniture()
 	_build_streetlamps(dn)
-	_build_nature_props(tex)
+	_build_3d_forest_and_boulders(tex)
 	_build_instanced_foliage(tex)
 	_build_outposts_and_enemies()
 	_build_friendly_npcs()
@@ -110,11 +151,15 @@ void vertex() {
 }
 
 void fragment() {
-	vec2 uv_g = v_world_pos.xz * 0.14;
-	vec2 uv_r = v_world_pos.xz * 0.09 + vec2(v_world_pos.y * 0.08, 0.0);
-	vec2 uv_s = v_world_pos.xz * 0.11;
+	vec2 uv_g = v_world_pos.xz * 0.22;
+	vec2 uv_macro = v_world_pos.xz * 0.028;
+	vec2 uv_r = v_world_pos.xz * 0.14 + vec2(v_world_pos.y * 0.10, 0.0);
+	vec2 uv_s = v_world_pos.xz * 0.15;
 
 	vec3 g_col = texture(grass_albedo, uv_g).rgb;
+	vec3 g_macro = texture(grass_albedo, uv_macro).rgb;
+	g_col = mix(g_col * 0.88, g_col * (0.78 + g_macro.g * 1.15), 0.65);
+
 	vec3 r_col = texture(rock_albedo, uv_r).rgb;
 	vec3 s_col = texture(snow_albedo, uv_s).rgb;
 
@@ -123,22 +168,28 @@ void fragment() {
 	vec3 s_nrm = texture(snow_normal, uv_s).rgb;
 
 	float slope = 1.0 - clamp(v_world_normal.y, 0.0, 1.0);
-	float rock_mix = smoothstep(0.14, 0.38, slope);
-	float snow_mix = smoothstep(15.5, 22.0, v_world_pos.y) * (1.0 - smoothstep(0.32, 0.58, slope));
-	float shore_mix = 1.0 - smoothstep(-0.35, 0.45, v_world_pos.y);
+	float rock_mix = smoothstep(0.16, 0.36, slope);
+	// Snow appears ONLY on high distant mountain peaks above 22m, leaving ridges rocky & dark!
+	float snow_mix = smoothstep(21.5, 29.0, v_world_pos.y) * (1.0 - smoothstep(0.36, 0.62, slope));
+	float shore_mix = 1.0 - smoothstep(-0.35, 0.55, v_world_pos.y);
+
+	// Soft dirt trail connecting Town East avenue to Lakeside Cabin Pier
+	float trail_dist = abs(v_world_pos.z - 34.0) + smoothstep(98.0, 108.0, v_world_pos.x) * 6.0;
+	float trail_k = (1.0 - smoothstep(1.2, 2.8, trail_dist)) * step(54.0, v_world_pos.x) * step(v_world_pos.x, 100.0);
 
 	vec3 col = mix(g_col, r_col, rock_mix);
-	col = mix(col, r_col * 0.85, shore_mix * 0.75);
+	col = mix(col, vec3(0.24, 0.20, 0.14), trail_k * 0.72);
+	col = mix(col, r_col * 0.78, shore_mix * 0.80);
 	col = mix(col, s_col, snow_mix);
 
-	vec3 nrm = mix(g_nrm, r_nrm, max(rock_mix, shore_mix * 0.6));
+	vec3 nrm = mix(g_nrm, r_nrm, max(rock_mix, shore_mix * 0.65));
 	nrm = mix(nrm, s_nrm, snow_mix);
 
 	ALBEDO = col;
 	NORMAL_MAP = nrm;
 	NORMAL_MAP_DEPTH = 0.85;
-	ROUGHNESS = mix(0.88, 0.94, rock_mix);
-	SPECULAR = 0.18;
+	ROUGHNESS = mix(0.90, 0.96, rock_mix);
+	SPECULAR = 0.14;
 }
 """
 	var smat := ShaderMaterial.new()
@@ -163,7 +214,7 @@ func _add_terrain_tri(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3) -> vo
 		st.add_vertex(v)
 
 func _build_lake_and_dock(tex: Dictionary, dn: Node) -> void:
-	# Animated normal-mapped water plane with Fresnel sky reflection & shoreline foam
+	# Reflective animated lagoon water with Fresnel sky, golden window/lantern streaks & waterfall foam reflection
 	var water_shader := Shader.new()
 	water_shader.code = """
 shader_type spatial;
@@ -172,27 +223,34 @@ render_mode blend_mix, depth_draw_opaque, cull_back;
 uniform sampler2D water_normal : hint_normal, filter_linear_mipmap, repeat_enable;
 
 void fragment() {
-	vec2 uv1 = UV * 5.5 + vec2(TIME * 0.025, TIME * 0.018);
-	vec2 uv2 = UV * 7.2 + vec2(-TIME * 0.020, TIME * 0.030);
+	vec2 uv1 = UV * 6.5 + vec2(TIME * 0.024, TIME * 0.017);
+	vec2 uv2 = UV * 8.4 + vec2(-TIME * 0.019, TIME * 0.028);
 	vec3 n1 = texture(water_normal, uv1).rgb * 2.0 - 1.0;
 	vec3 n2 = texture(water_normal, uv2).rgb * 2.0 - 1.0;
 	vec3 nrm = normalize(n1 + n2);
 
-	float fresnel = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 2.8);
-	vec3 deep_col = vec3(0.03, 0.16, 0.21);
-	vec3 sky_refl = vec3(0.42, 0.58, 0.72);
+	float fresnel = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 2.5);
+	vec3 deep_col = vec3(0.025, 0.15, 0.20);
+	vec3 sky_refl = vec3(0.45, 0.62, 0.78);
 	float edge = smoothstep(0.36, 0.49, length(UV - vec2(0.5)));
 
-	vec3 col = mix(deep_col, sky_refl, clamp(fresnel * 0.85 + 0.12, 0.0, 0.92));
-	col = mix(col, vec3(0.75, 0.82, 0.86), edge * 0.45);
+	// Shimmering waterfall reflection ribbon on East side of lake (UV.x > 0.5)
+	float wf_streak = exp(-pow((UV.y - 0.5) * 9.5, 2.0)) * smoothstep(0.45, 0.90, UV.x + nrm.x * 0.05);
+	// Warm cabin window & pier lantern mirror reflection streak on West shore
+	float glow_streak = exp(-pow((UV.y - 0.36) * 8.0, 2.0)) * (1.0 - smoothstep(0.10, 0.42, UV.x)) * (0.65 + 0.35 * sin(nrm.y * 12.0 + TIME * 2.0));
+
+	vec3 col = mix(deep_col, sky_refl, clamp(fresnel * 0.85 + 0.14, 0.0, 0.92));
+	col = mix(col, vec3(0.84, 0.91, 0.96), wf_streak * 0.55);
+	col += vec3(0.95, 0.64, 0.26) * glow_streak * 0.45;
+	col = mix(col, vec3(0.75, 0.84, 0.88), edge * 0.40);
 
 	ALBEDO = col;
 	NORMAL_MAP = nrm * 0.5 + 0.5;
-	NORMAL_MAP_DEPTH = 0.65;
-	ROUGHNESS = 0.08;
-	METALLIC = 0.22;
-	SPECULAR = 0.75;
-	ALPHA = mix(0.88, 0.68, edge);
+	NORMAL_MAP_DEPTH = 0.70;
+	ROUGHNESS = 0.06;
+	METALLIC = 0.26;
+	SPECULAR = 0.82;
+	ALPHA = mix(0.90, 0.66, edge);
 }
 """
 	var wmat := ShaderMaterial.new()
@@ -203,33 +261,44 @@ void fragment() {
 	water_mi.name = "AlpineLake"
 	var pm := PlaneMesh.new()
 	pm.size = Vector2(LAKE_RADIUS * 2.15, LAKE_RADIUS * 2.15)
-	pm.subdivide_width = 16
-	pm.subdivide_depth = 16
+	pm.subdivide_width = 18
+	pm.subdivide_depth = 18
 	pm.material = wmat
 	water_mi.mesh = pm
 	water_mi.position = Vector3(LAKE_CENTER.x, WATER_LEVEL, LAKE_CENTER.y)
 	add_child(water_mi)
 
-	# Weathered Plank & Rope Bridge leading into the Lagoon (3/4 reference style)
+	# Lakeside Glowing Log Cabin overlooking the Pier & Waterfall (5wl29d.jpg / mkfum8.jpg homage!)
+	_spawn_prop("res://assets/models/props/log_cabin.glb", Vector3(LAKE_CENTER.x - 31.0, 0.2, LAKE_CENTER.y - 12.0), -62.0, Vector3(1.1, 1.1, 1.1), true)
+	var cabin_light := OmniLight3D.new()
+	cabin_light.light_color = Color(1.0, 0.74, 0.36)
+	cabin_light.light_energy = 2.4
+	cabin_light.omni_range = 16.0
+	cabin_light.position = Vector3(LAKE_CENTER.x - 27.5, 2.5, LAKE_CENTER.y - 10.0)
+	add_child(cabin_light)
+
+	# Red Cedar Canoe moored beside the Pier
+	_spawn_prop("res://assets/models/props/wood_canoe.glb", Vector3(LAKE_CENTER.x - 16.5, WATER_LEVEL + 0.08, LAKE_CENTER.y + 3.2), 28.0, Vector3(1.05, 1.05, 1.05), false)
+
+	# Weathered Plank & Rope Pier Dock
 	var plank_mat := StandardMaterial3D.new()
 	plank_mat.albedo_texture = tex["plank_albedo"]
 	plank_mat.normal_enabled = true
 	plank_mat.normal_texture = tex["plank_normal"]
-	plank_mat.normal_scale = 0.9
+	plank_mat.normal_scale = 0.85
 	plank_mat.roughness = 0.88
 
 	var post_mat := StandardMaterial3D.new()
 	post_mat.albedo_texture = tex["bark_albedo"]
 	post_mat.normal_enabled = true
 	post_mat.normal_texture = tex["bark_normal"]
-	post_mat.albedo_color = Color(0.65, 0.56, 0.45)
+	post_mat.albedo_color = Color(0.62, 0.52, 0.42)
 	post_mat.roughness = 0.88
 
 	var rope_mat := StandardMaterial3D.new()
 	rope_mat.albedo_color = Color(0.55, 0.45, 0.31)
 	rope_mat.roughness = 0.95
 
-	# Collision deck for smooth walking across the bridge
 	var bridge_col := StaticBody3D.new()
 	bridge_col.name = "LagoonBridgeCollider"
 	bridge_col.collision_layer = 1
@@ -241,15 +310,15 @@ void fragment() {
 	bridge_col.add_child(bcol_shape)
 	add_child(bridge_col)
 
-	var plank_count := 22
+	var plank_count := 24
 	for i in range(plank_count):
 		var t := float(i) / float(plank_count - 1)
 		var px := lerpf(-29.5, -12.5, t)
-		var sag := -sin(t * PI) * 0.14
-		var tilt := sin(float(i) * 1.7) * 0.025
+		var sag := -sin(t * PI) * 0.12
+		var tilt := sin(float(i) * 1.7) * 0.022
 		var plank := MeshInstance3D.new()
 		var pbm := BoxMesh.new()
-		pbm.size = Vector3(0.62, 0.14, 3.1)
+		pbm.size = Vector3(0.58, 0.14, 3.1)
 		pbm.material = plank_mat
 		plank.mesh = pbm
 		plank.position = Vector3(LAKE_CENTER.x + px, 0.34 + sag, LAKE_CENTER.y)
@@ -269,33 +338,29 @@ void fragment() {
 				_add_flat_slab("RopeTop_%d_%d" % [p_i, int(pz * 10)], Vector3(LAKE_CENTER.x + mid_x, 1.18, LAKE_CENTER.y + pz), Vector3(seg_len, 0.07, 0.07), rope_mat)
 				_add_flat_slab("RopeMid_%d_%d" % [p_i, int(pz * 10)], Vector3(LAKE_CENTER.x + mid_x, 0.78, LAKE_CENTER.y + pz), Vector3(seg_len, 0.05, 0.05), rope_mat)
 
-	# Glowing bridge end lanterns (bloom + reflection!)
 	var lantern_mat := StandardMaterial3D.new()
-	lantern_mat.albedo_color = Color(1.0, 0.85, 0.45)
+	lantern_mat.albedo_color = Color(1.0, 0.86, 0.45)
 	lantern_mat.emission_enabled = true
 	lantern_mat.emission = Color(1.0, 0.78, 0.35)
-	lantern_mat.emission_energy_multiplier = 2.4
+	lantern_mat.emission_energy_multiplier = 2.8
 	for pz in [-1.45, 1.45]:
 		_add_flat_slab("DockLantern_%d" % int(pz * 10), Vector3(LAKE_CENTER.x - 12.6, 1.54, LAKE_CENTER.y + pz), Vector3(0.30, 0.34, 0.30), lantern_mat)
 		var dl := OmniLight3D.new()
 		dl.light_color = Color(1.0, 0.78, 0.40)
-		dl.light_energy = 1.6
-		dl.omni_range = 12.0
+		dl.light_energy = 1.9
+		dl.omni_range = 14.0
 		dl.position = Vector3(LAKE_CENTER.x - 12.6, 1.75, LAKE_CENTER.y + pz)
 		add_child(dl)
 		if dn and dn.has_method("register_street_light"):
 			dn.register_street_light(dl)
 
-	# Rocky cliff & multi-stream animated waterfall + splash mist (5/8 reference style)
-	var cliff_mat := StandardMaterial3D.new()
-	cliff_mat.albedo_texture = tex["rock_albedo"]
-	cliff_mat.normal_enabled = true
-	cliff_mat.normal_texture = tex["rock_normal"]
-	cliff_mat.uv1_scale = Vector3(3, 3, 3)
-	cliff_mat.roughness = 0.92
-	_add_solid_box("WaterfallCliffL", Vector3(LAKE_CENTER.x + 28.0, 6.0, LAKE_CENTER.y - 6.8), Vector3(10.0, 16.0, 8.5), cliff_mat)
-	_add_solid_box("WaterfallCliffR", Vector3(LAKE_CENTER.x + 28.0, 6.0, LAKE_CENTER.y + 6.8), Vector3(10.0, 16.0, 8.5), cliff_mat)
-	_add_solid_box("WaterfallCliffBack", Vector3(LAKE_CENTER.x + 31.5, 6.0, LAKE_CENTER.y), Vector3(6.0, 16.0, 16.0), cliff_mat)
+	# Sculpted Jagged Rocky Cliff Gorge surrounding Waterfall (replaces rectangular boxes!)
+	_spawn_prop("res://assets/models/props/cliff_gorge.glb", Vector3(LAKE_CENTER.x + 28.0, 5.2, LAKE_CENTER.y - 7.8), 18.0, Vector3(1.15, 1.35, 1.10), true)
+	_spawn_prop("res://assets/models/props/cliff_gorge.glb", Vector3(LAKE_CENTER.x + 28.0, 5.5, LAKE_CENTER.y + 7.8), -26.0, Vector3(1.10, 1.40, 1.15), true)
+	_spawn_prop("res://assets/models/props/cliff_gorge.glb", Vector3(LAKE_CENTER.x + 32.5, 6.4, LAKE_CENTER.y), 92.0, Vector3(1.30, 1.45, 1.50), true)
+	# Plunge-pool boulders
+	_spawn_prop("res://assets/models/props/boulder_mossy.glb", Vector3(LAKE_CENTER.x + 22.0, WATER_LEVEL + 0.1, LAKE_CENTER.y - 3.6), 40.0, Vector3(1.8, 1.4, 1.7), false)
+	_spawn_prop("res://assets/models/props/boulder_mossy.glb", Vector3(LAKE_CENTER.x + 20.5, WATER_LEVEL + 0.0, LAKE_CENTER.y + 2.8), -65.0, Vector3(1.5, 1.2, 1.6), false)
 
 	var wf_shader := Shader.new()
 	wf_shader.code = """
@@ -304,17 +369,17 @@ render_mode blend_mix, cull_disabled, depth_draw_never;
 uniform sampler2D water_normal : hint_normal, filter_linear_mipmap, repeat_enable;
 void fragment() {
 	float edge_x = smoothstep(0.0, 0.16, UV.x) * (1.0 - smoothstep(0.84, 1.0, UV.x));
-	float stream_split = 0.52 + 0.48 * sin(UV.x * 26.0 + sin(UV.y * 5.0 - TIME * 2.0) * 0.8);
-	vec2 uv1 = UV * vec2(3.5, 5.5) - vec2(0.0, TIME * 1.65);
-	vec2 uv2 = UV * vec2(6.0, 8.0) - vec2(0.0, TIME * 2.35);
+	float stream_split = 0.50 + 0.50 * sin(UV.x * 28.0 + sin(UV.y * 5.0 - TIME * 2.2) * 0.8);
+	vec2 uv1 = UV * vec2(3.5, 6.0) - vec2(0.0, TIME * 1.75);
+	vec2 uv2 = UV * vec2(6.0, 8.5) - vec2(0.0, TIME * 2.45);
 	float n1 = texture(water_normal, uv1).r;
 	float n2 = texture(water_normal, uv2).g;
-	float foam = smoothstep(0.28, 0.82, n1 * 0.6 + n2 * 0.4);
-	float splash = smoothstep(0.75, 1.0, UV.y);
-	vec3 col = mix(vec3(0.42, 0.68, 0.82), vec3(0.95, 0.98, 1.0), clamp(foam * 0.8 + splash * 0.55, 0.0, 1.0));
+	float foam = smoothstep(0.24, 0.80, n1 * 0.6 + n2 * 0.4);
+	float splash = smoothstep(0.72, 1.0, UV.y);
+	vec3 col = mix(vec3(0.48, 0.72, 0.86), vec3(0.96, 0.99, 1.0), clamp(foam * 0.85 + splash * 0.65, 0.0, 1.0));
 	ALBEDO = col;
-	ROUGHNESS = 0.22;
-	ALPHA = clamp(edge_x * (0.45 + stream_split * 0.45 + splash * 0.35), 0.0, 0.90);
+	ROUGHNESS = 0.20;
+	ALPHA = clamp(edge_x * (0.48 + stream_split * 0.45 + splash * 0.35), 0.0, 0.92);
 }
 """
 	var wf_mat := ShaderMaterial.new()
@@ -323,46 +388,44 @@ void fragment() {
 	var wf := MeshInstance3D.new()
 	wf.name = "Waterfall"
 	var wqm := QuadMesh.new()
-	wqm.size = Vector2(5.6, 13.5)
+	wqm.size = Vector2(6.2, 14.5)
 	wqm.material = wf_mat
 	wf.mesh = wqm
-	wf.position = Vector3(LAKE_CENTER.x + 25.5, 6.0, LAKE_CENTER.y)
+	wf.position = Vector3(LAKE_CENTER.x + 25.5, 6.2, LAKE_CENTER.y)
 	wf.rotation_degrees.y = -90.0
 	add_child(wf)
 
-	# Splash mist & sunlit volumetric-style rays over lagoon (7/10 reference style)
-	var ray_shader := Shader.new()
-	ray_shader.code = """
+	# Splash Mist Billboard at waterfall plunge pool
+	var mist_shader := Shader.new()
+	mist_shader.code = """
 shader_type spatial;
-render_mode blend_add, unshaded, cull_disabled, depth_draw_never;
+render_mode blend_mix, unshaded, cull_disabled, depth_draw_never;
 void fragment() {
-	float hx = smoothstep(0.0, 0.35, UV.x) * (1.0 - smoothstep(0.65, 1.0, UV.x));
-	float vy = smoothstep(0.0, 0.25, UV.y) * (1.0 - smoothstep(0.55, 1.0, UV.y));
-	float shimmer = 0.85 + 0.15 * sin(TIME * 0.8 + UV.x * 6.0);
-	ALBEDO = vec3(1.0, 0.91, 0.72) * shimmer;
-	ALPHA = hx * vy * 0.11;
+	float d = length(UV - vec2(0.5)) * 2.0;
+	float drift = 0.78 + 0.22 * sin(TIME * 1.4 + UV.x * 5.0);
+	float alpha = clamp((1.0 - smoothstep(0.25, 0.98, d)) * 0.48 * drift, 0.0, 0.55);
+	ALBEDO = vec3(0.88, 0.93, 0.97);
+	ALPHA = alpha;
 }
 """
-	var ray_mat := ShaderMaterial.new()
-	ray_mat.shader = ray_shader
-	for r_i in range(3):
-		var ray := MeshInstance3D.new()
-		ray.name = "SunRay_%d" % r_i
-		var rqm := QuadMesh.new()
-		rqm.size = Vector2(7.0, 22.0)
-		rqm.material = ray_mat
-		ray.mesh = rqm
-		ray.position = Vector3(LAKE_CENTER.x - 12.0 + float(r_i) * 11.0, 8.5, LAKE_CENTER.y + float(r_i - 1) * 7.0)
-		ray.rotation_degrees = Vector3(12.0, -35.0, -22.0)
-		add_child(ray)
+	var mist_mat := ShaderMaterial.new()
+	mist_mat.shader = mist_shader
+	var mist := MeshInstance3D.new()
+	var mqm := QuadMesh.new()
+	mqm.size = Vector2(10.5, 5.2)
+	mqm.material = mist_mat
+	mist.mesh = mqm
+	mist.position = Vector3(LAKE_CENTER.x + 22.8, 1.2, LAKE_CENTER.y)
+	mist.rotation_degrees.y = -90.0
+	add_child(mist)
 
 func _build_roads_and_plaza(tex: Dictionary) -> void:
 	var road_mat := StandardMaterial3D.new()
 	road_mat.albedo_texture = tex["asphalt_albedo"]
 	road_mat.normal_enabled = true
 	road_mat.normal_texture = tex["asphalt_normal"]
-	road_mat.normal_scale = 0.75
-	road_mat.uv1_scale = Vector3(18, 18, 1)
+	road_mat.normal_scale = 0.72
+	road_mat.uv1_scale = Vector3(22, 22, 1)
 	road_mat.roughness = 0.92
 	road_mat.metallic_specular = 0.14
 
@@ -370,49 +433,63 @@ func _build_roads_and_plaza(tex: Dictionary) -> void:
 	plaza_mat.albedo_texture = tex["stone_albedo"]
 	plaza_mat.normal_enabled = true
 	plaza_mat.normal_texture = tex["stone_normal"]
-	plaza_mat.normal_scale = 0.85
-	plaza_mat.uv1_scale = Vector3(8, 8, 1)
+	plaza_mat.normal_scale = 0.75
+	plaza_mat.uv1_scale = Vector3(12, 12, 1)
 	plaza_mat.roughness = 0.88
-	plaza_mat.metallic_specular = 0.16
+	plaza_mat.metallic_specular = 0.15
 
-	var trim_mat := StandardMaterial3D.new()
-	trim_mat.albedo_texture = tex["stone_albedo"]
-	trim_mat.albedo_color = Color(0.75, 0.76, 0.78)
-	trim_mat.normal_enabled = true
-	trim_mat.normal_texture = tex["stone_normal"]
-	trim_mat.uv1_scale = Vector3(4, 4, 1)
-	trim_mat.roughness = 0.90
+	var sidewalk_mat := StandardMaterial3D.new()
+	sidewalk_mat.albedo_texture = tex["sidewalk_albedo"]
+	sidewalk_mat.normal_enabled = true
+	sidewalk_mat.normal_texture = tex["sidewalk_normal"]
+	sidewalk_mat.normal_scale = 0.65
+	sidewalk_mat.uv1_scale = Vector3(24, 24, 1)
+	sidewalk_mat.roughness = 0.90
 
 	var stripe_mat := StandardMaterial3D.new()
-	stripe_mat.albedo_color = Color(0.82, 0.68, 0.22)
-	stripe_mat.roughness = 0.82
-	stripe_mat.metallic_specular = 0.12
+	stripe_mat.albedo_color = Color(0.84, 0.70, 0.24)
+	stripe_mat.roughness = 0.84
 
-	# Textured Stone Plaza
-	_add_flat_slab("CentralPlazaTrim", Vector3(0, 0.020, 0), Vector3(30, 0.04, 30), trim_mat)
-	_add_flat_slab("CentralPlaza", Vector3(0, 0.026, 0), Vector3(26, 0.05, 26), plaza_mat)
-	_add_flat_slab("CentralPlazaInner", Vector3(0, 0.032, 0), Vector3(11, 0.055, 11), trim_mat)
+	var crosswalk_mat := StandardMaterial3D.new()
+	crosswalk_mat.albedo_color = Color(0.76, 0.78, 0.80)
+	crosswalk_mat.roughness = 0.85
+
+	# Textured Granite Courtyard Plaza (fine cobble pavers, NO giant black grids)
+	_add_flat_slab("CentralPlazaTrim", Vector3(0, 0.022, 0), Vector3(31, 0.04, 31), sidewalk_mat)
+	_add_flat_slab("CentralPlaza", Vector3(0, 0.030, 0), Vector3(27, 0.05, 27), plaza_mat)
+
+	# Sidewalk Concrete Aprons under Avenues
+	_add_flat_slab("Sidewalk_NS", Vector3(0, 0.008, 0), Vector3(14.8, 0.02, 180.0), sidewalk_mat)
+	_add_flat_slab("Sidewalk_EW", Vector3(0, 0.009, 0), Vector3(180.0, 0.02, 14.8), sidewalk_mat)
 
 	# Textured Asphalt Avenues & Ring Roads
-	_add_flat_slab("Avenue_NS", Vector3(0, 0.015, 0), Vector3(11.0, 0.03, 180.0), road_mat)
-	_add_flat_slab("Avenue_EW", Vector3(0, 0.016, 0), Vector3(180.0, 0.03, 11.0), road_mat)
-	_add_flat_slab("Ring_N", Vector3(0, 0.015, -54.0), Vector3(156.0, 0.03, 9.0), road_mat)
-	_add_flat_slab("Ring_S", Vector3(0, 0.015, 54.0), Vector3(156.0, 0.03, 9.0), road_mat)
-	_add_flat_slab("Ring_W", Vector3(-54.0, 0.015, 0), Vector3(9.0, 0.03, 156.0), road_mat)
-	_add_flat_slab("Ring_E", Vector3(54.0, 0.015, 0), Vector3(9.0, 0.03, 156.0), road_mat)
+	_add_flat_slab("Avenue_NS", Vector3(0, 0.017, 0), Vector3(11.0, 0.03, 180.0), road_mat)
+	_add_flat_slab("Avenue_EW", Vector3(0, 0.018, 0), Vector3(180.0, 0.03, 11.0), road_mat)
+	_add_flat_slab("Ring_N", Vector3(0, 0.017, -54.0), Vector3(156.0, 0.03, 9.0), road_mat)
+	_add_flat_slab("Ring_S", Vector3(0, 0.017, 54.0), Vector3(156.0, 0.03, 9.0), road_mat)
+	_add_flat_slab("Ring_W", Vector3(-54.0, 0.017, 0), Vector3(9.0, 0.03, 156.0), road_mat)
+	_add_flat_slab("Ring_E", Vector3(54.0, 0.017, 0), Vector3(9.0, 0.03, 156.0), road_mat)
 
 	for offset in range(-80, 84, 10):
-		if absf(float(offset)) > 16.0:
-			_add_flat_slab("DashNS_%d" % offset, Vector3(0, 0.033, float(offset)), Vector3(0.28, 0.01, 4.2), stripe_mat)
-			_add_flat_slab("DashEW_%d" % offset, Vector3(float(offset), 0.033, 0), Vector3(4.2, 0.01, 0.28), stripe_mat)
+		if absf(float(offset)) > 17.0:
+			_add_flat_slab("DashNS_%d" % offset, Vector3(0, 0.035, float(offset)), Vector3(0.24, 0.01, 4.0), stripe_mat)
+			_add_flat_slab("DashEW_%d" % offset, Vector3(float(offset), 0.035, 0), Vector3(4.0, 0.01, 0.24), stripe_mat)
 
-	# Central Monument Obelisk
-	_add_solid_box("PlazaBase", Vector3(0, 0.4, 0), Vector3(4.2, 0.8, 4.2), trim_mat)
-	var pillar_mat := StandardMaterial3D.new()
-	pillar_mat.albedo_color = Color(0.18, 0.36, 0.56)
-	pillar_mat.metallic = 0.42
-	pillar_mat.roughness = 0.35
-	_add_solid_box("PlazaPillar", Vector3(0, 2.4, 0), Vector3(1.2, 3.6, 1.2), pillar_mat)
+	# Pedestrian Crosswalk Stripes around Plaza
+	for cw in range(-4, 5):
+		_add_flat_slab("CWN_%d" % cw, Vector3(float(cw) * 1.15, 0.036, -16.5), Vector3(0.55, 0.01, 2.4), crosswalk_mat)
+		_add_flat_slab("CWS_%d" % cw, Vector3(float(cw) * 1.15, 0.036, 16.5), Vector3(0.55, 0.01, 2.4), crosswalk_mat)
+		_add_flat_slab("CWW_%d" % cw, Vector3(-16.5, 0.036, float(cw) * 1.15), Vector3(2.4, 0.01, 0.55), crosswalk_mat)
+		_add_flat_slab("CWE_%d" % cw, Vector3(16.5, 0.036, float(cw) * 1.15), Vector3(2.4, 0.01, 0.55), crosswalk_mat)
+
+	# Ornate 3-Tier Carved Granite Town Square Fountain (replaces cheap blue rectangle monolith!)
+	_spawn_prop("res://assets/models/props/plaza_fountain.glb", Vector3(0, 0.04, 0), 0.0, Vector3(1.15, 1.15, 1.15), true)
+	var fl := OmniLight3D.new()
+	fl.light_color = Color(0.28, 0.78, 1.0)
+	fl.light_energy = 1.4
+	fl.omni_range = 10.0
+	fl.position = Vector3(0, 1.6, 0)
+	add_child(fl)
 
 func _add_flat_slab(n: String, pos: Vector3, sz: Vector3, mat: Material) -> void:
 	var mi := MeshInstance3D.new()
@@ -442,6 +519,21 @@ func _add_solid_box(n: String, pos: Vector3, sz: Vector3, mat: Material) -> void
 	sb.add_child(col)
 	add_child(sb)
 
+func _spawn_prop(path: String, pos: Vector3, rot_deg_y: float, sc: Vector3, with_collision: bool) -> Node3D:
+	if not ResourceLoader.exists(path):
+		return null
+	var ps := load(path) as PackedScene
+	if not ps:
+		return null
+	var inst := ps.instantiate() as Node3D
+	inst.position = pos
+	inst.rotation_degrees.y = rot_deg_y
+	inst.scale = sc
+	add_child(inst)
+	if with_collision:
+		_add_trimesh_colliders(inst)
+	return inst
+
 func _build_town_buildings() -> void:
 	var specs := [
 		{"path": "res://assets/models/buildings/Building1_Large.glb", "pos": Vector3(-28, 0, -28), "rot": 0.0, "scale": 2.4, "foot": Vector2(19, 8)},
@@ -458,12 +550,6 @@ func _build_town_buildings() -> void:
 		{"path": "res://assets/models/buildings/House1.glb", "pos": Vector3(-74, 0, 28), "rot": 90.0, "scale": 2.5, "foot": Vector2(7, 10)},
 		{"path": "res://assets/models/buildings/House2.glb", "pos": Vector3(74, 0, 74), "rot": -90.0, "scale": 2.5, "foot": Vector2(8, 9)},
 	]
-
-	var win_mat := StandardMaterial3D.new()
-	win_mat.albedo_color = Color(1.0, 0.86, 0.52)
-	win_mat.emission_enabled = true
-	win_mat.emission = Color(1.0, 0.76, 0.36)
-	win_mat.emission_energy_multiplier = 2.0
 
 	for spec in specs:
 		var path: String = spec["path"]
@@ -485,15 +571,34 @@ func _build_town_buildings() -> void:
 			"size": spec["foot"],
 		})
 
-		# Warm emissive porch lantern on each residential house
-		if path.contains("House"):
-			var lamp := MeshInstance3D.new()
-			var bm := BoxMesh.new()
-			bm.size = Vector3(0.45, 0.45, 0.45)
-			bm.material = win_mat
-			lamp.mesh = bm
-			lamp.position = spec["pos"] + Vector3(0, 3.1, 0) + Vector3(0, 0, 3.9).rotated(Vector3.UP, deg_to_rad(spec["rot"]))
-			add_child(lamp)
+func _build_parked_vehicles_and_street_furniture() -> void:
+	# Realistic Sculpted PBR Cars & Trucks parked cleanly along avenues & outposts
+	var vehicle_specs := [
+		{"p": "res://assets/models/props/car_sedan.glb", "pos": Vector3(4.2, 0.02, 26.0), "rot": 0.0},
+		{"p": "res://assets/models/props/car_suv.glb", "pos": Vector3(-4.2, 0.02, -32.0), "rot": 180.0},
+		{"p": "res://assets/models/props/truck_pickup.glb", "pos": Vector3(36.0, 0.02, -4.0), "rot": -90.0},
+		{"p": "res://assets/models/props/car_sedan.glb", "pos": Vector3(-34.0, 0.02, 4.0), "rot": 90.0},
+		{"p": "res://assets/models/props/car_suv.glb", "pos": Vector3(54.0, 0.02, 40.0), "rot": 180.0},
+		{"p": "res://assets/models/props/truck_pickup.glb", "pos": Vector3(-54.0, 0.02, -42.0), "rot": 0.0},
+		{"p": "res://assets/models/props/car_sedan.glb", "pos": Vector3(14.0, 0.02, 54.0), "rot": 90.0},
+		{"p": "res://assets/models/props/car_suv.glb", "pos": Vector3(92.0, 0.02, 16.0), "rot": -30.0},
+	]
+	for vs in vehicle_specs:
+		_spawn_prop(vs["p"], vs["pos"], vs["rot"], Vector3.ONE, true)
+
+	# Park Benches & Road Barriers framing Central Plaza
+	var benches := [
+		{"pos": Vector3(-9.5, 0.05, 0.0), "rot": -90.0},
+		{"pos": Vector3(9.5, 0.05, 0.0), "rot": 90.0},
+		{"pos": Vector3(0.0, 0.05, -9.5), "rot": 180.0},
+		{"pos": Vector3(0.0, 0.05, 9.5), "rot": 0.0},
+	]
+	for bn in benches:
+		_spawn_prop("res://assets/models/props/bench_park.glb", bn["pos"], bn["rot"], Vector3.ONE, true)
+
+	for bx in [-42.0, 42.0]:
+		_spawn_prop("res://assets/models/props/concrete_barrier.glb", Vector3(bx, 0.02, -59.5), 0.0, Vector3.ONE, true)
+		_spawn_prop("res://assets/models/props/concrete_barrier.glb", Vector3(bx, 0.02, 59.5), 0.0, Vector3.ONE, true)
 
 func _add_trimesh_colliders(node: Node) -> void:
 	if node is MeshInstance3D:
@@ -514,7 +619,7 @@ func _build_streetlamps(dn: Node) -> void:
 	bulb_mat.albedo_color = Color(1.0, 0.90, 0.65)
 	bulb_mat.emission_enabled = true
 	bulb_mat.emission = Color(1.0, 0.82, 0.45)
-	bulb_mat.emission_energy_multiplier = 2.4
+	bulb_mat.emission_energy_multiplier = 2.6
 
 	var lamp_positions := [
 		Vector3(7.5, 0, 18), Vector3(-7.5, 0, -18),
@@ -555,119 +660,104 @@ func _build_streetlamps(dn: Node) -> void:
 		if dn and dn.has_method("register_street_light"):
 			dn.register_street_light(light)
 
-func _build_nature_props(tex: Dictionary) -> void:
-	var trunk_mat := StandardMaterial3D.new()
-	trunk_mat.albedo_texture = tex["bark_albedo"]
-	trunk_mat.normal_enabled = true
-	trunk_mat.normal_texture = tex["bark_normal"]
-	trunk_mat.roughness = 0.94
+func _extract_all_meshes(path: String) -> Array[Mesh]:
+	var out: Array[Mesh] = []
+	if not ResourceLoader.exists(path):
+		return out
+	var ps := load(path) as PackedScene
+	if not ps:
+		return out
+	var inst := ps.instantiate()
+	var stack: Array[Node] = [inst]
+	while not stack.is_empty():
+		var cur: Node = stack.pop_back()
+		if cur is MeshInstance3D and (cur as MeshInstance3D).mesh:
+			out.append((cur as MeshInstance3D).mesh)
+		for c in cur.get_children():
+			stack.append(c)
+	inst.free()
+	return out
 
-	# Alpha-cutout pine foliage material (3/10 reference style)
-	var leaf_mat := StandardMaterial3D.new()
-	leaf_mat.albedo_texture = tex["foliage_pine"]
-	leaf_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
-	leaf_mat.alpha_scissor_threshold = 0.45
-	leaf_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	leaf_mat.roughness = 0.86
-	leaf_mat.metallic_specular = 0.12
+func _build_3d_forest_and_boulders(_tex: Dictionary) -> void:
+	# MultiMesh GPU instancing for 340 genuine 3D sculpted pine trees blanketing valleys & hills!
+	var tall_meshes := _extract_all_meshes("res://assets/models/props/pine_tall.glb")
+	var med_meshes := _extract_all_meshes("res://assets/models/props/pine_med.glb")
+	var boulder_meshes := _extract_all_meshes("res://assets/models/props/boulder_mossy.glb")
 
-	var rock_mat := StandardMaterial3D.new()
-	rock_mat.albedo_texture = tex["rock_albedo"]
-	rock_mat.normal_enabled = true
-	rock_mat.normal_texture = tex["rock_normal"]
-	rock_mat.roughness = 0.92
-	rock_mat.metallic_specular = 0.14
+	var tall_xf: Array[Transform3D] = []
+	var med_xf: Array[Transform3D] = []
+	var boulder_xf: Array[Transform3D] = []
 
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 42077
-	var placed := 0
 	var attempts := 0
-	while placed < 95 and attempts < 500:
+	while (tall_xf.size() + med_xf.size()) < 340 and attempts < 2200:
 		attempts += 1
-		var rx := rng.randf_range(-168.0, 168.0)
-		var rz := rng.randf_range(-168.0, 168.0)
-		if absf(rx) < 14.0 or absf(rz) < 14.0:
+		var rx := rng.randf_range(-190.0, 190.0)
+		var rz := rng.randf_range(-190.0, 190.0)
+		if absf(rx) < 15.0 or absf(rz) < 15.0:
 			continue
-		if absf(absf(rx) - 54.0) < 11.0 or absf(absf(rz) - 54.0) < 11.0:
+		if absf(absf(rx) - 54.0) < 12.0 or absf(absf(rz) - 54.0) < 12.0:
 			continue
-		if Vector2(rx - LAKE_CENTER.x, rz - LAKE_CENTER.y).length() < LAKE_RADIUS + 2.0:
+		if Vector2(rx - LAKE_CENTER.x, rz - LAKE_CENTER.y).length() < LAKE_RADIUS + 4.5:
 			continue
-		if absf(rx) < 82.0 and absf(rz) < 82.0 and rng.randf() < 0.65:
+		if absf(rx) < 84.0 and absf(rz) < 84.0 and rng.randf() < 0.72:
+			continue
+		if Vector2(rx + 104.0, rz + 98.0).length() < 20.0:
+			continue
+		if Vector2(rx - 95.0, rz - 22.0).length() < 11.0:
 			continue
 		var ry := get_terrain_height(rx, rz)
-		if rng.randf() < 0.78:
-			_spawn_tree(Vector3(rx, ry, rz), rng.randf_range(0.9, 1.65), trunk_mat, leaf_mat)
+		if ry > 22.5 or ry < WATER_LEVEL + 0.25:
+			continue
+		var sc := rng.randf_range(0.85, 1.55)
+		var xf := Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(sc, sc, sc)), Vector3(rx, ry - 0.15, rz))
+		if rng.randf() < 0.55:
+			tall_xf.append(xf)
 		else:
-			_spawn_rock(Vector3(rx, ry, rz), rng.randf_range(0.9, 2.3), rock_mat)
-		placed += 1
+			med_xf.append(xf)
 
-func _spawn_tree(pos: Vector3, s: float, trunk_mat: Material, leaf_mat: Material) -> void:
-	var sb := StaticBody3D.new()
-	sb.collision_layer = 1
-	sb.position = pos
-	add_child(sb)
+	if not tall_xf.is_empty():
+		for m_i in range(tall_meshes.size()):
+			_add_static_multimesh("PineForestTall_%d" % m_i, tall_meshes[m_i], tall_xf)
+	if not med_xf.is_empty():
+		for m_i in range(med_meshes.size()):
+			_add_static_multimesh("PineForestMed_%d" % m_i, med_meshes[m_i], med_xf)
 
-	var col := CollisionShape3D.new()
-	var cs := CylinderShape3D.new()
-	cs.radius = 0.35 * s
-	cs.height = 3.8 * s
-	col.shape = cs
-	col.position = Vector3(0, 1.9 * s, 0)
-	sb.add_child(col)
+	for _b in range(65):
+		var bx := rng.randf_range(-175.0, 175.0)
+		var bz := rng.randf_range(-175.0, 175.0)
+		if absf(bx) < 16.0 or absf(bz) < 16.0:
+			continue
+		if absf(absf(bx) - 54.0) < 11.0 or absf(absf(bz) - 54.0) < 11.0:
+			continue
+		if absf(bx) < 78.0 and absf(bz) < 78.0:
+			continue
+		var by := get_terrain_height(bx, bz)
+		if by < WATER_LEVEL + 0.1:
+			continue
+		var bsc := rng.randf_range(0.9, 2.6)
+		boulder_xf.append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(bsc, bsc * 0.85, bsc)), Vector3(bx, by + 0.2 * bsc, bz)))
 
-	var trunk := MeshInstance3D.new()
-	var tm := CylinderMesh.new()
-	tm.top_radius = 0.14 * s
-	tm.bottom_radius = 0.28 * s
-	tm.height = 3.6 * s
-	tm.material = trunk_mat
-	trunk.mesh = tm
-	trunk.position = Vector3(0, 1.8 * s, 0)
-	sb.add_child(trunk)
+	if not boulder_xf.is_empty():
+		for b_i in range(boulder_meshes.size()):
+			_add_static_multimesh("NaturalBoulders_%d" % b_i, boulder_meshes[b_i], boulder_xf)
 
-	# 3 tiers of crossed alpha-cutout pine bough cards
-	for tier in range(3):
-		var tier_w := (2.8 - float(tier) * 0.62) * s
-		var tier_h := (2.2 - float(tier) * 0.25) * s
-		var tier_y := (2.3 + float(tier) * 1.15) * s
-		for ang_deg in [0.0, 60.0, 120.0]:
-			var card := MeshInstance3D.new()
-			var qm := QuadMesh.new()
-			qm.size = Vector2(tier_w, tier_h)
-			qm.material = leaf_mat
-			card.mesh = qm
-			card.position = Vector3(0, tier_y, 0)
-			card.rotation_degrees.y = ang_deg
-			sb.add_child(card)
-
-func _spawn_rock(pos: Vector3, s: float, rock_mat: Material) -> void:
-	var sb := StaticBody3D.new()
-	sb.collision_layer = 1
-	sb.position = pos
-	add_child(sb)
-
-	var col := CollisionShape3D.new()
-	var ss := SphereShape3D.new()
-	ss.radius = 0.85 * s
-	col.shape = ss
-	col.position = Vector3(0, 0.55 * s, 0)
-	sb.add_child(col)
-
-	var mi := MeshInstance3D.new()
-	var sm := SphereMesh.new()
-	sm.radius = 0.9 * s
-	sm.height = 1.25 * s
-	sm.radial_segments = 7
-	sm.rings = 4
-	sm.material = rock_mat
-	mi.mesh = sm
-	mi.position = Vector3(0, 0.45 * s, 0)
-	sb.add_child(mi)
+func _add_static_multimesh(node_name: String, mesh: Mesh, transforms: Array[Transform3D]) -> void:
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = mesh
+	mm.instance_count = transforms.size()
+	for i in range(transforms.size()):
+		mm.set_instance_transform(i, transforms[i])
+	var mmi := MultiMeshInstance3D.new()
+	mmi.name = node_name
+	mmi.multimesh = mm
+	add_child(mmi)
 
 func _build_instanced_foliage(tex: Dictionary) -> void:
-	# Crossed 2-quad tuft mesh for 3D fullness from every angle
-	var tuft_mesh_grass := _build_crossed_tuft_mesh(0.85, 0.72, tex["grass_tuft"])
-	var tuft_mesh_flower := _build_crossed_tuft_mesh(0.72, 0.88, tex["flower_tuft"])
+	var tuft_mesh_grass := _build_crossed_tuft_mesh(0.95, 0.78, tex["grass_tuft"])
+	var tuft_mesh_flower := _build_crossed_tuft_mesh(0.80, 0.96, tex["flower_tuft"])
 
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 99123
@@ -676,20 +766,20 @@ func _build_instanced_foliage(tex: Dictionary) -> void:
 	var flower_transforms: Array[Transform3D] = []
 
 	var attempts := 0
-	while grass_transforms.size() < 1500 and attempts < 6000:
+	while grass_transforms.size() < 2400 and attempts < 8500:
 		attempts += 1
-		var x := rng.randf_range(-160.0, 160.0)
-		var z := rng.randf_range(-160.0, 160.0)
-		if absf(x) < 11.0 or absf(z) < 11.0:
+		var x := rng.randf_range(-165.0, 165.0)
+		var z := rng.randf_range(-165.0, 165.0)
+		if absf(x) < 12.0 or absf(z) < 12.0:
 			continue
-		if absf(absf(x) - 54.0) < 7.0 or absf(absf(z) - 54.0) < 7.0:
+		if absf(absf(x) - 54.0) < 8.5 or absf(absf(z) - 54.0) < 8.5:
 			continue
 		var y := get_terrain_height(x, z)
-		if y < WATER_LEVEL + 0.12 or y > 8.5:
+		if y < WATER_LEVEL + 0.12 or y > 12.0:
 			continue
-		var sc := rng.randf_range(0.75, 1.35)
-		var xf := Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(sc, sc, sc)), Vector3(x, y + 0.32 * sc, z))
-		if rng.randf() < 0.18:
+		var sc := rng.randf_range(0.75, 1.45)
+		var xf := Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(sc, sc, sc)), Vector3(x, y + 0.34 * sc, z))
+		if rng.randf() < 0.22:
 			flower_transforms.append(xf)
 		else:
 			grass_transforms.append(xf)
@@ -697,21 +787,20 @@ func _build_instanced_foliage(tex: Dictionary) -> void:
 	_add_foliage_multimesh("InstancedGrass", tuft_mesh_grass, grass_transforms)
 	_add_foliage_multimesh("InstancedWildflowers", tuft_mesh_flower, flower_transforms)
 
-	# Lush Broadleaf Ferns & Red Heliconia Flowers around the Lagoon & Bridge
-	var broadleaf_mesh := _build_crossed_tuft_mesh(1.45, 1.35, tex["broadleaf_tex"])
-	var heliconia_mesh := _build_crossed_tuft_mesh(0.95, 1.50, tex["heliconia_tex"])
+	var broadleaf_mesh := _build_crossed_tuft_mesh(0.96, 0.72, tex["broadleaf_tex"])
+	var heliconia_mesh := _build_crossed_tuft_mesh(0.74, 1.05, tex["heliconia_tex"])
 	var fern_xf: Array[Transform3D] = []
 	var heli_xf: Array[Transform3D] = []
-	for k in range(85):
+	for k in range(110):
 		var ang := rng.randf() * TAU
-		var rad := rng.randf_range(LAKE_RADIUS - 3.5, LAKE_RADIUS + 8.5)
+		var rad := rng.randf_range(LAKE_RADIUS - 3.5, LAKE_RADIUS + 9.5)
 		var lx := LAKE_CENTER.x + cos(ang) * rad
 		var lz := LAKE_CENTER.y + sin(ang) * rad
 		var ly := get_terrain_height(lx, lz)
 		if ly < WATER_LEVEL + 0.05:
 			continue
-		var sc := rng.randf_range(0.85, 1.45)
-		var xf := Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(sc, sc, sc)), Vector3(lx, ly + 0.65 * sc, lz))
+		var sc := rng.randf_range(0.78, 1.25)
+		var xf := Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(sc, sc, sc)), Vector3(lx, ly + 0.28 * sc, lz))
 		if k % 4 == 0:
 			heli_xf.append(xf)
 		else:
@@ -719,7 +808,6 @@ func _build_instanced_foliage(tex: Dictionary) -> void:
 	_add_foliage_multimesh("LagoonBroadleafFerns", broadleaf_mesh, fern_xf)
 	_add_foliage_multimesh("LagoonHeliconias", heliconia_mesh, heli_xf)
 
-	# Animated Fluttering Butterflies around the Bridge, Lagoon & Flowers
 	_build_butterflies(rng)
 
 func _build_butterflies(rng: RandomNumberGenerator) -> void:
@@ -731,7 +819,6 @@ render_mode cull_disabled, unshaded;
 void vertex() {
 	float phase = float(INSTANCE_ID) * 1.9;
 	float flap = sin(TIME * 14.0 + phase) * 0.85;
-	// Hinged wing flap along X axis + gentle hovering drift
 	VERTEX.y += abs(VERTEX.x) * flap;
 	VERTEX.y += sin(TIME * 2.4 + phase) * 0.25;
 	VERTEX.x += sin(TIME * 1.1 + phase) * 0.35;
@@ -835,10 +922,6 @@ func _add_foliage_multimesh(node_name: String, mesh: Mesh, transforms: Array[Tra
 	AutoGraphics.register_grass_multimesh(mmi)
 
 func _build_outposts_and_enemies() -> void:
-	var crate_mat := StandardMaterial3D.new()
-	crate_mat.albedo_color = Color(0.36, 0.25, 0.14)
-	crate_mat.roughness = 0.88
-
 	var outpost_defs := [
 		{"name": "Industrial Yard", "center": Vector3(84, 0, -78), "count": 4},
 		{"name": "Old Suburbs", "center": Vector3(-84, 0, 78), "count": 4},
@@ -850,6 +933,8 @@ func _build_outposts_and_enemies() -> void:
 		"res://assets/models/characters_women/Female_Alternative.glb",
 		"res://assets/models/characters_women/Female_TankTop.glb",
 	]
+
+	var barrel_ps := load("res://assets/models/props/fuel_barrel.glb") as PackedScene
 
 	for idx in range(outpost_defs.size()):
 		var od: Dictionary = outpost_defs[idx]
@@ -863,11 +948,30 @@ func _build_outposts_and_enemies() -> void:
 			"cleared": false,
 		})
 
+		# Fortified Sniper Watchtower + Perimeter Sandbag Bunkers + Explosive Fuel Barrels!
+		_spawn_prop("res://assets/models/props/watchtower.glb", c + Vector3(-5.5, 0, -5.5), 35.0, Vector3.ONE, true)
 		for k in range(4):
-			var ang := float(k) * (PI * 0.5) + 0.4
-			var cp := c + Vector3(cos(ang) * 6.5, 0, sin(ang) * 6.5)
-			cp.y = get_terrain_height(cp.x, cp.z) + 0.65
-			_add_solid_box("OutpostCrate_%d_%d" % [idx, k], cp, Vector3(2.2, 1.3, 1.3), crate_mat)
+			var ang := float(k) * (PI * 0.5) + 0.35
+			var cp := c + Vector3(cos(ang) * 7.5, 0, sin(ang) * 7.5)
+			cp.y = get_terrain_height(cp.x, cp.z)
+			_spawn_prop("res://assets/models/props/sandbag_bunker.glb", cp, rad_to_deg(-ang) + 90.0, Vector3(1.15, 1.15, 1.15), true)
+
+			if barrel_ps and k < 2:
+				var bp := c + Vector3(cos(ang + 0.55) * 5.2, 0, sin(ang + 0.55) * 5.2)
+				bp.y = get_terrain_height(bp.x, bp.z)
+				var br := StaticBody3D.new()
+				br.set_script(BARREL_SCRIPT)
+				br.position = bp
+				var bvis := barrel_ps.instantiate()
+				br.add_child(bvis)
+				var col := CollisionShape3D.new()
+				var cyl := CylinderShape3D.new()
+				cyl.radius = 0.42
+				cyl.height = 1.18
+				col.shape = cyl
+				col.position = Vector3(0, 0.59, 0)
+				br.add_child(col)
+				add_child(br)
 
 		for r in range(count):
 			var ang := float(r) / float(count) * TAU
@@ -893,7 +997,7 @@ func _build_friendly_npcs() -> void:
 	cmdr.is_quest_giver = true
 	cmdr.model_path = "res://assets/models/characters_men/Male_Suit.glb"
 	cmdr.display_name = "Commander Vance"
-	cmdr.position = Vector3(4.5, 0.05, -7.5)
+	cmdr.position = Vector3(5.5, 0.05, -7.5)
 	add_child(cmdr)
 
 	var citizen_specs := [

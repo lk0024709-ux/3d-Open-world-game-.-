@@ -15,13 +15,15 @@ var _stamina_bar: ProgressBar
 var _weapon_name_label: Label
 var _ammo_label: Label
 var _slot_buttons: Array[Button] = []
-var _mission_label: Label
+var _objective_label: Label
 var _score_label: Label
 var _compass_label: Label
 var _fps_label: Label
 var _notice_label: Label
 var _interact_label: Label
 var _hitmarker_label: Label
+var _waypoint_badge: Label
+var _crosshair_ticks: Array[ColorRect] = []
 var _crosshair_dot: ColorRect
 var _final_stats_label: Label
 var _char_select_start: OptionButton
@@ -56,208 +58,238 @@ func _build_ui() -> void:
 	_hud_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_hud_root)
 
-	# --- TOP LEFT: Compact Missions & Score ---
-	var tl_panel := _make_panel(Vector2(12, 12), Vector2(212, 124))
+	# --- TOP LEFT: Sleek Single-Pill Objective & Score Strip (85%+ open sky!) ---
+	var tl_panel := _make_pill_panel(Vector2(14, 14), Vector2(280, 42))
 	_hud_root.add_child(tl_panel)
 	var tl_box := VBoxContainer.new()
 	tl_box.set_anchors_preset(Control.PRESET_FULL_RECT)
 	tl_box.offset_left = 10
 	tl_box.offset_right = -10
-	tl_box.offset_top = 6
-	tl_box.offset_bottom = -6
+	tl_box.offset_top = 4
+	tl_box.offset_bottom = -4
+	tl_box.add_theme_constant_override("separation", 1)
 	tl_panel.add_child(tl_box)
 
+	_objective_label = Label.new()
+	_objective_label.add_theme_font_size_override("font_size", 11)
+	_objective_label.add_theme_color_override("font_color", Color(0.95, 0.98, 1.0))
+	tl_box.add_child(_objective_label)
+
 	_score_label = Label.new()
-	_score_label.add_theme_font_size_override("font_size", 13)
-	_score_label.add_theme_color_override("font_color", Color(1.0, 0.86, 0.35))
+	_score_label.add_theme_font_size_override("font_size", 10)
+	_score_label.add_theme_color_override("font_color", Color(1.0, 0.86, 0.38))
 	tl_box.add_child(_score_label)
 
-	_mission_label = Label.new()
-	_mission_label.add_theme_font_size_override("font_size", 11)
-	_mission_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	tl_box.add_child(_mission_label)
-
-	# --- TOP CENTER: Slim Compass + FPS Pill + Notices ---
-	var tc_panel := _make_panel(Vector2.ZERO, Vector2(290, 42))
+	# --- TOP CENTER: Ultra-Slim Translucent Compass Ribbon (NO FPS debug spam!) ---
+	var tc_panel := _make_pill_panel(Vector2.ZERO, Vector2(226, 28))
 	tc_panel.anchor_left = 0.5
 	tc_panel.anchor_right = 0.5
-	tc_panel.offset_left = -145
-	tc_panel.offset_right = 145
-	tc_panel.offset_top = 12
-	tc_panel.offset_bottom = 54
+	tc_panel.offset_left = -113
+	tc_panel.offset_right = 113
+	tc_panel.offset_top = 14
+	tc_panel.offset_bottom = 42
 	tc_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_hud_root.add_child(tc_panel)
 
-	var tc_box := VBoxContainer.new()
-	tc_box.set_anchors_preset(Control.PRESET_FULL_RECT)
-	tc_box.offset_left = 8
-	tc_box.offset_right = -8
-	tc_box.offset_top = 3
-	tc_box.offset_bottom = -3
-	tc_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	tc_panel.add_child(tc_box)
-
 	_compass_label = Label.new()
+	_compass_label.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_compass_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_compass_label.add_theme_font_size_override("font_size", 12)
-	_compass_label.add_theme_color_override("font_color", Color(0.95, 0.98, 1.0))
-	tc_box.add_child(_compass_label)
+	_compass_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_compass_label.add_theme_font_size_override("font_size", 11)
+	_compass_label.add_theme_color_override("font_color", Color(0.94, 0.97, 1.0))
+	tc_panel.add_child(_compass_label)
 
 	_fps_label = Label.new()
+	_fps_label.anchor_left = 0.5
+	_fps_label.anchor_right = 0.5
+	_fps_label.offset_left = -120
+	_fps_label.offset_right = 120
+	_fps_label.offset_top = 44
+	_fps_label.offset_bottom = 60
 	_fps_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_fps_label.add_theme_font_size_override("font_size", 10)
-	_fps_label.add_theme_color_override("font_color", Color(0.45, 0.95, 0.65))
-	tc_box.add_child(_fps_label)
+	_fps_label.add_theme_color_override("font_color", Color(0.55, 0.95, 0.68))
+	_fps_label.visible = AutoGraphics.show_fps_counter
+	_hud_root.add_child(_fps_label)
 
 	_notice_label = Label.new()
 	_notice_label.anchor_left = 0.5
 	_notice_label.anchor_right = 0.5
 	_notice_label.offset_left = -240
 	_notice_label.offset_right = 240
-	_notice_label.offset_top = 68
-	_notice_label.offset_bottom = 112
+	_notice_label.offset_top = 64
+	_notice_label.offset_bottom = 104
 	_notice_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_notice_label.add_theme_font_size_override("font_size", 15)
+	_notice_label.add_theme_font_size_override("font_size", 14)
 	_notice_label.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.85))
 	_notice_label.add_theme_constant_override("outline_size", 3)
 	_notice_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_notice_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_hud_root.add_child(_notice_label)
 
-	# --- TOP RIGHT: Circular Minimap ---
+	# --- TOP RIGHT: Compact Circular Radar (136x136) ---
 	var minimap := Control.new()
 	minimap.set_script(MINIMAP_SCRIPT)
 	minimap.anchor_left = 1.0
 	minimap.anchor_right = 1.0
-	minimap.offset_left = -188
-	minimap.offset_right = -16
-	minimap.offset_top = 14
-	minimap.offset_bottom = 186
+	minimap.offset_left = -150
+	minimap.offset_right = -14
+	minimap.offset_top = 12
+	minimap.offset_bottom = 148
 	minimap.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_hud_root.add_child(minimap)
 
-	# --- CENTER: Crosshair, Hitmarker, Interact ---
+	# --- 3D PROJECTED OBJECTIVE WAYPOINT BADGE ---
+	_waypoint_badge = Label.new()
+	_waypoint_badge.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_waypoint_badge.add_theme_font_size_override("font_size", 11)
+	_waypoint_badge.add_theme_color_override("font_color", Color(1.0, 0.84, 0.28))
+	_waypoint_badge.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.85))
+	_waypoint_badge.add_theme_constant_override("outline_size", 3)
+	_waypoint_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_hud_root.add_child(_waypoint_badge)
+
+	# --- DYNAMIC 4-TICK TACTICAL CROSSHAIR + HITMARKER ---
 	_crosshair_dot = ColorRect.new()
-	_crosshair_dot.color = Color(1, 1, 1, 0.9)
-	_crosshair_dot.size = Vector2(4, 4)
+	_crosshair_dot.color = Color(1, 1, 1, 0.92)
+	_crosshair_dot.size = Vector2(2, 2)
 	_crosshair_dot.anchor_left = 0.5
 	_crosshair_dot.anchor_top = 0.5
 	_crosshair_dot.anchor_right = 0.5
 	_crosshair_dot.anchor_bottom = 0.5
-	_crosshair_dot.offset_left = -2
-	_crosshair_dot.offset_top = -2
-	_crosshair_dot.offset_right = 2
-	_crosshair_dot.offset_bottom = 2
+	_crosshair_dot.offset_left = -1
+	_crosshair_dot.offset_top = -1
+	_crosshair_dot.offset_right = 1
+	_crosshair_dot.offset_bottom = 1
 	_crosshair_dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_hud_root.add_child(_crosshair_dot)
+
+	for i in range(4):
+		var t := ColorRect.new()
+		t.color = Color(1, 1, 1, 0.78)
+		t.anchor_left = 0.5
+		t.anchor_top = 0.5
+		t.anchor_right = 0.5
+		t.anchor_bottom = 0.5
+		t.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_hud_root.add_child(t)
+		_crosshair_ticks.append(t)
+	_update_crosshair_spread(8.0)
 
 	_hitmarker_label = Label.new()
 	_hitmarker_label.text = "✕"
 	_hitmarker_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_hitmarker_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_hitmarker_label.add_theme_font_size_override("font_size", 24)
+	_hitmarker_label.add_theme_font_size_override("font_size", 22)
 	_hitmarker_label.anchor_left = 0.5
 	_hitmarker_label.anchor_top = 0.5
 	_hitmarker_label.anchor_right = 0.5
 	_hitmarker_label.anchor_bottom = 0.5
-	_hitmarker_label.offset_left = -20
-	_hitmarker_label.offset_top = -20
-	_hitmarker_label.offset_right = 20
-	_hitmarker_label.offset_bottom = 20
+	_hitmarker_label.offset_left = -18
+	_hitmarker_label.offset_top = -18
+	_hitmarker_label.offset_right = 18
+	_hitmarker_label.offset_bottom = 18
 	_hitmarker_label.visible = false
 	_hud_root.add_child(_hitmarker_label)
 
 	_interact_label = Label.new()
 	_interact_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_interact_label.add_theme_font_size_override("font_size", 16)
+	_interact_label.add_theme_font_size_override("font_size", 14)
 	_interact_label.add_theme_color_override("font_color", Color(1.0, 0.92, 0.45))
+	_interact_label.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.85))
+	_interact_label.add_theme_constant_override("outline_size", 3)
 	_interact_label.anchor_left = 0.5
 	_interact_label.anchor_right = 0.5
 	_interact_label.anchor_top = 0.5
 	_interact_label.anchor_bottom = 0.5
-	_interact_label.offset_left = -180
-	_interact_label.offset_right = 180
+	_interact_label.offset_left = -160
+	_interact_label.offset_right = 160
 	_interact_label.offset_top = 34
-	_interact_label.offset_bottom = 64
+	_interact_label.offset_bottom = 60
 	_hud_root.add_child(_interact_label)
 
-	# --- BOTTOM LEFT: Health & Stamina ---
-	var bl_panel := _make_panel(Vector2(0, 0), Vector2(270, 86))
+	# --- BOTTOM LEFT: Slim Translucent Health & Stamina Pill (never overlaps joystick) ---
+	var bl_panel := _make_pill_panel(Vector2.ZERO, Vector2(210, 48))
 	bl_panel.anchor_top = 1.0
 	bl_panel.anchor_bottom = 1.0
-	bl_panel.offset_left = 16
-	bl_panel.offset_right = 286
-	bl_panel.offset_top = -102
-	bl_panel.offset_bottom = -16
+	bl_panel.offset_left = 14
+	bl_panel.offset_right = 224
+	bl_panel.offset_top = -60
+	bl_panel.offset_bottom = -12
 	_hud_root.add_child(bl_panel)
 
 	var bl_box := VBoxContainer.new()
 	bl_box.set_anchors_preset(Control.PRESET_FULL_RECT)
-	bl_box.offset_left = 12
-	bl_box.offset_right = -12
-	bl_box.offset_top = 10
-	bl_box.offset_bottom = -10
+	bl_box.offset_left = 10
+	bl_box.offset_right = -10
+	bl_box.offset_top = 5
+	bl_box.offset_bottom = -5
+	bl_box.add_theme_constant_override("separation", 3)
 	bl_panel.add_child(bl_box)
 
 	_health_label = Label.new()
-	_health_label.add_theme_font_size_override("font_size", 14)
+	_health_label.add_theme_font_size_override("font_size", 11)
 	bl_box.add_child(_health_label)
 
 	_health_bar = ProgressBar.new()
 	_health_bar.max_value = 100.0
 	_health_bar.show_percentage = false
-	_health_bar.custom_minimum_size = Vector2(0, 16)
-	_health_bar.modulate = Color(0.25, 0.92, 0.45)
+	_health_bar.custom_minimum_size = Vector2(0, 9)
+	_health_bar.modulate = Color(0.28, 0.92, 0.48)
 	bl_box.add_child(_health_bar)
 
 	_stamina_bar = ProgressBar.new()
 	_stamina_bar.max_value = 100.0
 	_stamina_bar.show_percentage = false
-	_stamina_bar.custom_minimum_size = Vector2(0, 10)
-	_stamina_bar.modulate = Color(0.32, 0.78, 1.0)
+	_stamina_bar.custom_minimum_size = Vector2(0, 5)
+	_stamina_bar.modulate = Color(0.36, 0.78, 1.0)
 	bl_box.add_child(_stamina_bar)
 
-	# --- BOTTOM RIGHT: Weapon & Slots ---
-	var br_panel := _make_panel(Vector2(0, 0), Vector2(320, 102))
+	# --- BOTTOM RIGHT: Slim Translucent Weapon & Ammo Badge ---
+	var br_panel := _make_pill_panel(Vector2.ZERO, Vector2(228, 54))
 	br_panel.anchor_left = 1.0
 	br_panel.anchor_right = 1.0
 	br_panel.anchor_top = 1.0
 	br_panel.anchor_bottom = 1.0
-	br_panel.offset_left = -336
-	br_panel.offset_right = -16
-	br_panel.offset_top = -118
-	br_panel.offset_bottom = -16
+	br_panel.offset_left = -242
+	br_panel.offset_right = -14
+	br_panel.offset_top = -66
+	br_panel.offset_bottom = -12
 	_hud_root.add_child(br_panel)
 
 	var br_box := VBoxContainer.new()
 	br_box.set_anchors_preset(Control.PRESET_FULL_RECT)
-	br_box.offset_left = 12
-	br_box.offset_right = -12
-	br_box.offset_top = 10
-	br_box.offset_bottom = -10
+	br_box.offset_left = 10
+	br_box.offset_right = -10
+	br_box.offset_top = 5
+	br_box.offset_bottom = -5
+	br_box.add_theme_constant_override("separation", 2)
 	br_panel.add_child(br_box)
 
+	var top_w := HBoxContainer.new()
+	br_box.add_child(top_w)
 	_weapon_name_label = Label.new()
-	_weapon_name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	_weapon_name_label.add_theme_font_size_override("font_size", 16)
-	_weapon_name_label.add_theme_color_override("font_color", Color(0.95, 0.97, 1.0))
-	br_box.add_child(_weapon_name_label)
+	_weapon_name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_weapon_name_label.add_theme_font_size_override("font_size", 12)
+	_weapon_name_label.add_theme_color_override("font_color", Color(0.92, 0.96, 1.0))
+	top_w.add_child(_weapon_name_label)
 
 	_ammo_label = Label.new()
 	_ammo_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	_ammo_label.add_theme_font_size_override("font_size", 22)
-	_ammo_label.add_theme_color_override("font_color", Color(1.0, 0.85, 0.3))
-	br_box.add_child(_ammo_label)
+	_ammo_label.add_theme_font_size_override("font_size", 14)
+	_ammo_label.add_theme_color_override("font_color", Color(1.0, 0.85, 0.30))
+	top_w.add_child(_ammo_label)
 
 	var slots_row := HBoxContainer.new()
 	slots_row.alignment = BoxContainer.ALIGNMENT_END
+	slots_row.add_theme_constant_override("separation", 4)
 	br_box.add_child(slots_row)
 	for i in range(6):
 		var sb := Button.new()
-		sb.text = "[%d]" % (i + 1)
+		sb.text = "%d" % (i + 1)
 		sb.focus_mode = Control.FOCUS_NONE
-		sb.add_theme_font_size_override("font_size", 12)
-		sb.custom_minimum_size = Vector2(40, 26)
+		sb.add_theme_font_size_override("font_size", 10)
+		sb.custom_minimum_size = Vector2(28, 18)
 		var slot_idx := i
 		sb.pressed.connect(func(): GameState.select_weapon(slot_idx))
 		slots_row.add_child(sb)
@@ -269,33 +301,36 @@ func _build_ui() -> void:
 	_hud_root.add_child(_touch_controls)
 
 	# --- START SCREEN OVERLAY ---
-	_start_panel = _build_center_modal(Vector2(500, 490))
+	_start_panel = _build_center_modal(Vector2(480, 500))
 	add_child(_start_panel)
 	var sv := _start_panel.get_node("InnerVBox") as VBoxContainer
+
+	if ResourceLoader.exists("res://assets/icons/icon_192.png"):
+		var logo := TextureRect.new()
+		logo.texture = load("res://assets/icons/icon_192.png")
+		logo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		logo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		logo.custom_minimum_size = Vector2(0, 74)
+		sv.add_child(logo)
 
 	var title := Label.new()
 	title.text = "HORIZON DISTRICT 3D"
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.add_theme_font_size_override("font_size", 26)
-	title.add_theme_color_override("font_color", Color(0.42, 0.80, 1.0))
+	title.add_theme_font_size_override("font_size", 24)
+	title.add_theme_color_override("font_color", Color(0.45, 0.82, 1.0))
 	sv.add_child(title)
 
 	var sub := Label.new()
-	sub.text = "Explore the open world, collect weapons, talk to Commander Vance, and liberate all 3 Raider Outposts."
+	sub.text = "Explore the alpine town, visit the lakeside waterfall canyon, gear up, and liberate all 3 Raider Outposts."
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	sub.add_theme_font_size_override("font_size", 13)
+	sub.add_theme_font_size_override("font_size", 12)
 	sv.add_child(sub)
 
-	var char_lbl := Label.new()
-	char_lbl.text = "Character Avatar (3rd-Person View):"
-	char_lbl.add_theme_font_size_override("font_size", 13)
-	sv.add_child(char_lbl)
-
 	_char_select_start = OptionButton.new()
-	_char_select_start.custom_minimum_size = Vector2(0, 38)
+	_char_select_start.custom_minimum_size = Vector2(0, 36)
 	for opt in GameState.CHARACTER_OPTIONS:
-		_char_select_start.add_item(opt["name"])
+		_char_select_start.add_item("Character: " + opt["name"])
 	_char_select_start.selected = GameState.selected_character_index
 	_char_select_start.item_selected.connect(func(idx: int):
 		GameState.select_character(idx)
@@ -304,15 +339,10 @@ func _build_ui() -> void:
 	)
 	sv.add_child(_char_select_start)
 
-	var gfx_lbl := Label.new()
-	gfx_lbl.text = "Graphics Optimization:"
-	gfx_lbl.add_theme_font_size_override("font_size", 13)
-	sv.add_child(gfx_lbl)
-
 	_gfx_select_start = OptionButton.new()
-	_gfx_select_start.custom_minimum_size = Vector2(0, 36)
+	_gfx_select_start.custom_minimum_size = Vector2(0, 34)
 	for mname in AutoGraphics.MODE_NAMES:
-		_gfx_select_start.add_item(mname)
+		_gfx_select_start.add_item("Graphics: " + mname)
 	_gfx_select_start.selected = int(AutoGraphics.mode)
 	_gfx_select_start.item_selected.connect(func(idx: int):
 		AutoGraphics.set_mode(idx)
@@ -322,9 +352,9 @@ func _build_ui() -> void:
 	sv.add_child(_gfx_select_start)
 
 	var cam_select := OptionButton.new()
-	cam_select.custom_minimum_size = Vector2(0, 36)
-	cam_select.add_item("Camera: First-Person (FPS)")
-	cam_select.add_item("Camera: Third-Person (TPS)")
+	cam_select.custom_minimum_size = Vector2(0, 34)
+	cam_select.add_item("View: First-Person (FPS)")
+	cam_select.add_item("View: Third-Person (TPS)")
 	cam_select.selected = 1 if GameState.is_third_person else 0
 	cam_select.item_selected.connect(func(idx: int):
 		GameState.is_third_person = (idx == 1)
@@ -333,21 +363,14 @@ func _build_ui() -> void:
 	)
 	sv.add_child(cam_select)
 
-	var ctrls := Label.new()
-	ctrls.text = "Mobile: Left Thumbstick Move | Drag Right Look | Tap Action Buttons\nDesktop: WASD + Shift + Space + Mouse + [1-6] + [V] + [E]"
-	ctrls.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	ctrls.add_theme_font_size_override("font_size", 12)
-	ctrls.add_theme_color_override("font_color", Color(0.75, 0.82, 0.90))
-	sv.add_child(ctrls)
-
 	var play_btn := Button.new()
-	play_btn.text = "DEPLOY INTO HORIZON DISTRICT"
-	play_btn.custom_minimum_size = Vector2(0, 46)
+	play_btn.text = "PLAY HORIZON DISTRICT"
+	play_btn.custom_minimum_size = Vector2(0, 44)
 	play_btn.pressed.connect(_on_start_pressed)
 	sv.add_child(play_btn)
 
 	# --- PAUSE OVERLAY ---
-	_pause_panel = _build_center_modal(Vector2(450, 465))
+	_pause_panel = _build_center_modal(Vector2(440, 490))
 	_pause_panel.visible = false
 	add_child(_pause_panel)
 	var pv := _pause_panel.get_node("InnerVBox") as VBoxContainer
@@ -358,14 +381,10 @@ func _build_ui() -> void:
 	ptitle.add_theme_font_size_override("font_size", 22)
 	pv.add_child(ptitle)
 
-	var pchar_lbl := Label.new()
-	pchar_lbl.text = "Character Avatar:"
-	pv.add_child(pchar_lbl)
-
 	_char_select_pause = OptionButton.new()
 	_char_select_pause.custom_minimum_size = Vector2(0, 36)
 	for opt in GameState.CHARACTER_OPTIONS:
-		_char_select_pause.add_item(opt["name"])
+		_char_select_pause.add_item("Character: " + opt["name"])
 	_char_select_pause.selected = GameState.selected_character_index
 	_char_select_pause.item_selected.connect(func(idx: int):
 		GameState.select_character(idx)
@@ -374,14 +393,10 @@ func _build_ui() -> void:
 	)
 	pv.add_child(_char_select_pause)
 
-	var pgfx_lbl := Label.new()
-	pgfx_lbl.text = "Graphics Quality:"
-	pv.add_child(pgfx_lbl)
-
 	_gfx_select_pause = OptionButton.new()
 	_gfx_select_pause.custom_minimum_size = Vector2(0, 36)
 	for mname in AutoGraphics.MODE_NAMES:
-		_gfx_select_pause.add_item(mname)
+		_gfx_select_pause.add_item("Graphics: " + mname)
 	_gfx_select_pause.selected = int(AutoGraphics.mode)
 	_gfx_select_pause.item_selected.connect(func(idx: int):
 		AutoGraphics.set_mode(idx)
@@ -393,10 +408,17 @@ func _build_ui() -> void:
 	var touch_chk := CheckButton.new()
 	touch_chk.text = "On-Screen Touch Controls"
 	touch_chk.button_pressed = GameState.touch_controls_enabled
-	touch_chk.toggled.connect(func(on: bool):
-		GameState.touch_controls_enabled = on
-	)
+	touch_chk.toggled.connect(func(on: bool): GameState.touch_controls_enabled = on)
 	pv.add_child(touch_chk)
+
+	var fps_chk := CheckButton.new()
+	fps_chk.text = "Show Performance Telemetry"
+	fps_chk.button_pressed = AutoGraphics.show_fps_counter
+	fps_chk.toggled.connect(func(on: bool):
+		AutoGraphics.show_fps_counter = on
+		_fps_label.visible = on
+	)
+	pv.add_child(fps_chk)
 
 	var sens_lbl := Label.new()
 	sens_lbl.text = "Look Sensitivity"
@@ -411,18 +433,18 @@ func _build_ui() -> void:
 
 	var resume_btn := Button.new()
 	resume_btn.text = "Resume Game"
-	resume_btn.custom_minimum_size = Vector2(0, 42)
+	resume_btn.custom_minimum_size = Vector2(0, 40)
 	resume_btn.pressed.connect(_toggle_pause)
 	pv.add_child(resume_btn)
 
 	var restart_btn := Button.new()
 	restart_btn.text = "Restart World"
-	restart_btn.custom_minimum_size = Vector2(0, 42)
+	restart_btn.custom_minimum_size = Vector2(0, 40)
 	restart_btn.pressed.connect(_on_restart_pressed)
 	pv.add_child(restart_btn)
 
 	# --- GAME OVER OVERLAY ---
-	_gameover_panel = _build_center_modal(Vector2(400, 260))
+	_gameover_panel = _build_center_modal(Vector2(380, 240))
 	_gameover_panel.visible = false
 	add_child(_gameover_panel)
 	var gv := _gameover_panel.get_node("InnerVBox") as VBoxContainer
@@ -430,7 +452,7 @@ func _build_ui() -> void:
 	var gtitle := Label.new()
 	gtitle.text = "AGENT DOWN"
 	gtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	gtitle.add_theme_font_size_override("font_size", 26)
+	gtitle.add_theme_font_size_override("font_size", 24)
 	gtitle.add_theme_color_override("font_color", Color(1.0, 0.35, 0.35))
 	gv.add_child(gtitle)
 
@@ -439,31 +461,51 @@ func _build_ui() -> void:
 	gv.add_child(_final_stats_label)
 
 	var respawn_btn := Button.new()
-	respawn_btn.text = "Respawn & Restart Run"
-	respawn_btn.custom_minimum_size = Vector2(0, 42)
+	respawn_btn.text = "Respawn & Restart"
+	respawn_btn.custom_minimum_size = Vector2(0, 40)
 	respawn_btn.pressed.connect(_on_restart_pressed)
 	gv.add_child(respawn_btn)
 
-func _make_panel(pos: Vector2, sz: Vector2) -> Panel:
+func _update_crosshair_spread(gap: float) -> void:
+	var l := 6.0
+	var th := 2.0
+	# Top, Bottom, Left, Right ticks
+	_crosshair_ticks[0].offset_left = -th * 0.5; _crosshair_ticks[0].offset_right = th * 0.5
+	_crosshair_ticks[0].offset_top = -gap - l; _crosshair_ticks[0].offset_bottom = -gap
+	_crosshair_ticks[1].offset_left = -th * 0.5; _crosshair_ticks[1].offset_right = th * 0.5
+	_crosshair_ticks[1].offset_top = gap; _crosshair_ticks[1].offset_bottom = gap + l
+	_crosshair_ticks[2].offset_left = -gap - l; _crosshair_ticks[2].offset_right = -gap
+	_crosshair_ticks[2].offset_top = -th * 0.5; _crosshair_ticks[2].offset_bottom = th * 0.5
+	_crosshair_ticks[3].offset_left = gap; _crosshair_ticks[3].offset_right = gap + l
+	_crosshair_ticks[3].offset_top = -th * 0.5; _crosshair_ticks[3].offset_bottom = th * 0.5
+
+func _make_pill_panel(pos: Vector2, sz: Vector2) -> Panel:
 	var p := Panel.new()
 	p.position = pos
 	p.size = sz
 	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.05, 0.08, 0.13, 0.44)
+	sb.bg_color = Color(0.04, 0.06, 0.11, 0.52)
 	sb.border_width_left = 1
 	sb.border_width_top = 1
 	sb.border_width_right = 1
 	sb.border_width_bottom = 1
-	sb.border_color = Color(0.45, 0.72, 0.95, 0.28)
-	sb.corner_radius_top_left = 8
-	sb.corner_radius_top_right = 8
-	sb.corner_radius_bottom_left = 8
-	sb.corner_radius_bottom_right = 8
+	sb.border_color = Color(0.55, 0.78, 0.98, 0.24)
+	sb.corner_radius_top_left = 12
+	sb.corner_radius_top_right = 12
+	sb.corner_radius_bottom_left = 12
+	sb.corner_radius_bottom_right = 12
 	p.add_theme_stylebox_override("panel", sb)
 	return p
 
 func _build_center_modal(sz: Vector2) -> Panel:
-	var p := _make_panel(Vector2.ZERO, sz)
+	var p := _make_pill_panel(Vector2.ZERO, sz)
+	var sb := p.get_theme_stylebox("panel").duplicate() as StyleBoxFlat
+	sb.bg_color = Color(0.05, 0.08, 0.14, 0.88)
+	sb.corner_radius_top_left = 16
+	sb.corner_radius_top_right = 16
+	sb.corner_radius_bottom_left = 16
+	sb.corner_radius_bottom_right = 16
+	p.add_theme_stylebox_override("panel", sb)
 	p.anchor_left = 0.5
 	p.anchor_right = 0.5
 	p.anchor_top = 0.5
@@ -477,9 +519,9 @@ func _build_center_modal(sz: Vector2) -> Panel:
 	vb.set_anchors_preset(Control.PRESET_FULL_RECT)
 	vb.offset_left = 22
 	vb.offset_right = -22
-	vb.offset_top = 20
-	vb.offset_bottom = -20
-	vb.add_theme_constant_override("separation", 12)
+	vb.offset_top = 18
+	vb.offset_bottom = -18
+	vb.add_theme_constant_override("separation", 10)
 	p.add_child(vb)
 	return p
 
@@ -512,7 +554,7 @@ func _on_start_pressed() -> void:
 	_start_panel.visible = false
 	_hud_root.visible = true
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if GameState.touch_controls_enabled else Input.MOUSE_MODE_CAPTURED
-	GameState.push_notice("Explore Horizon District! Tap/Press VIEW [V] for 3rd-person.", Color(0.45, 0.88, 1.0))
+	GameState.push_notice("Follow ◆ marker to the nearest Raider Outpost.", Color(0.48, 0.88, 1.0))
 
 func _toggle_pause() -> void:
 	GameState.is_paused = not GameState.is_paused
@@ -537,7 +579,7 @@ func _process(delta: float) -> void:
 		if _hitmarker_timer <= 0.0:
 			_hitmarker_label.visible = false
 
-	if _fps_label and GameState.is_game_started:
+	if _fps_label and _fps_label.visible and GameState.is_game_started:
 		_fps_label.text = AutoGraphics.get_status_text()
 
 	if GameState.is_game_started and is_instance_valid(GameState.player_node):
@@ -547,9 +589,37 @@ func _process(delta: float) -> void:
 		var dir_name: String = dirs[int(round(deg / 45.0)) % 8]
 		var hrs := int(GameState.time_of_day * 24.0) % 24
 		var mins := int(fmod(GameState.time_of_day * 24.0, 1.0) * 60.0)
-		_compass_label.text = "Facing: %s (%d°)  |  %02d:%02d  |  %s" % [
-			dir_name, int(deg), hrs, mins, ("3rd Person" if GameState.is_third_person else "1st Person")
+		_compass_label.text = "%s (%d°)  •  %02d:%02d  •  %s" % [
+			dir_name, int(deg), hrs, mins, ("TPS" if GameState.is_third_person else "FPS")
 		]
+
+		# Dynamic crosshair expansion from speed & ADS
+		var spd := Vector2(p.velocity.x, p.velocity.z).length() if "velocity" in p else 0.0
+		var is_ads := Input.is_action_pressed("aim") or GameState.touch_aim_held
+		var gap := lerpf(5.0, 12.0, clampf(spd / 10.0, 0.0, 1.0)) * (0.45 if is_ads else 1.0)
+		_update_crosshair_spread(gap)
+
+		# Live 1-line active objective distance pill + 3D projected screen waypoint badge
+		var obj := GameState.get_nearest_active_objective(p.global_position)
+		if obj.is_empty():
+			_objective_label.text = "★ All Outposts Cleared"
+			_waypoint_badge.visible = false
+		else:
+			_objective_label.text = "★ %s  •  %dm" % [obj["label"], int(obj["dist"])]
+			var cam := get_viewport().get_camera_3d()
+			if cam:
+				var world_pt: Vector3 = obj["pos"] + Vector3(0, 2.8, 0)
+				if not cam.is_position_behind(world_pt):
+					var screen_p := cam.unproject_position(world_pt)
+					var vp := get_viewport().get_visible_rect().size
+					screen_p.x = clampf(screen_p.x, 40.0, vp.x - 40.0)
+					screen_p.y = clampf(screen_p.y, 64.0, vp.y - 80.0)
+					_waypoint_badge.position = screen_p - Vector2(36.0, 18.0)
+					_waypoint_badge.text = "◆\n%dm" % int(obj["dist"])
+					_waypoint_badge.visible = true
+				else:
+					_waypoint_badge.visible = false
+
 		if p.has_method("get_nearest_interact_prompt"):
 			_interact_label.text = p.get_nearest_interact_prompt()
 
@@ -564,8 +634,8 @@ func _refresh_all() -> void:
 func _on_health_changed(cur: float, max_v: float) -> void:
 	_health_bar.max_value = max_v
 	_health_bar.value = cur
-	_health_label.text = "HP: %d / %d" % [int(ceil(cur)), int(max_v)]
-	_health_bar.modulate = Color(0.95, 0.25, 0.25) if cur < 35.0 else Color(0.25, 0.92, 0.45)
+	_health_label.text = "HP %d / %d" % [int(ceil(cur)), int(max_v)]
+	_health_bar.modulate = Color(0.95, 0.28, 0.28) if cur < 35.0 else Color(0.28, 0.92, 0.48)
 
 func _on_stamina_changed(cur: float, max_v: float) -> void:
 	_stamina_bar.max_value = max_v
@@ -587,38 +657,31 @@ func _refresh_slots() -> void:
 		var w := GameState.weapons[i]
 		sb.disabled = not w["unlocked"]
 		if not w["unlocked"]:
-			sb.modulate = Color(0.45, 0.48, 0.52, 0.45)
+			sb.modulate = Color(0.45, 0.48, 0.52, 0.42)
 		elif i == GameState.current_weapon_slot:
-			sb.modulate = Color(1.0, 0.85, 0.25, 1.0)
+			sb.modulate = Color(1.0, 0.85, 0.28, 1.0)
 		else:
-			sb.modulate = Color(0.85, 0.90, 0.98, 0.85)
+			sb.modulate = Color(0.85, 0.90, 0.98, 0.82)
 
 func _on_score_changed(sc: int, k: int) -> void:
-	_score_label.text = "Score: %d   |   Eliminations: %d" % [sc, k]
+	_score_label.text = "Score %d   •   KOs %d" % [sc, k]
 
 func _on_mission_updated() -> void:
-	var lines: PackedStringArray = ["ACTIVE OBJECTIVES:"]
-	for op in GameState.outposts:
-		if op["cleared"]:
-			lines.append("✓ %s [SECURED]" % op["name"])
-		else:
-			lines.append("• %s (%d/%d left)" % [op["name"], op["remaining"], op["total"]])
-	lines.append("• Talk to Commander Vance [E]")
-	_mission_label.text = "\n".join(lines)
+	pass
 
 func _on_notice_pushed(text: String, color: Color) -> void:
 	_notice_label.text = text
 	_notice_label.add_theme_color_override("font_color", color)
-	_notice_timer = 3.6
+	_notice_timer = 3.2
 
 func _on_hitmarker(is_kill: bool) -> void:
 	_hitmarker_label.visible = true
-	_hitmarker_label.add_theme_color_override("font_color", Color(1.0, 0.22, 0.22) if is_kill else Color(1.0, 1.0, 1.0))
+	_hitmarker_label.add_theme_color_override("font_color", Color(1.0, 0.24, 0.24) if is_kill else Color(1.0, 1.0, 1.0))
 	_hitmarker_timer = 0.14 if is_kill else 0.09
 
 func _on_game_over() -> void:
 	_gameover_panel.visible = true
-	_final_stats_label.text = "Final Score: %d\nRaiders Defeated: %d" % [GameState.score, GameState.kills]
+	_final_stats_label.text = "Score: %d\nRaiders Defeated: %d" % [GameState.score, GameState.kills]
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
 func _run_autotest_if_requested() -> void:
@@ -630,11 +693,13 @@ func _run_autotest_if_requested() -> void:
 		" outposts=", GameState.outposts.size(),
 		" enemies=", GameState.active_enemies.size(),
 		" npcs=", GameState.active_npcs.size(),
-		" pickups=", GameState.active_pickups.size())
+		" pickups=", GameState.active_pickups.size(),
+		" barrels=", GameState.active_barrels.size())
 	_on_start_pressed()
 	_touch_controls._layout_controls()
 	print("AUTOTEST_TOUCH pause_pos=", _touch_controls._btn_pause.position, " fire_pos=", _touch_controls._btn_fire.position)
 	GameState.select_character(4)
+	GameState.select_weapon(1)
 	GameState.select_weapon(3)
 	var p := GameState.player_node
 	if p:
@@ -647,5 +712,9 @@ func _run_autotest_if_requested() -> void:
 		var en := GameState.active_enemies[0]
 		if en and en.has_method("take_damage"):
 			en.take_damage(250.0)
+	if GameState.active_barrels.size() > 0:
+		var br := GameState.active_barrels[0]
+		if br and br.has_method("take_damage"):
+			br.take_damage(100.0)
 	print("AUTOTEST_PASS score=", GameState.score, " kills=", GameState.kills, " enemies_left=", GameState.active_enemies.size())
 	get_tree().quit(0)

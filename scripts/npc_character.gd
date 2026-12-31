@@ -8,15 +8,16 @@ extends CharacterBody3D
 @export var patrol_origin: Vector3 = Vector3.ZERO
 @export var patrol_radius: float = 16.0
 
-var max_hp: float = 85.0
-var hp: float = 85.0
+var max_hp: float = 90.0
+var hp: float = 90.0
 var move_speed: float = 3.2
 var chase_speed: float = 5.4
-var detect_range: float = 34.0
-var attack_range: float = 24.0
+var detect_range: float = 35.0
+var attack_range: float = 25.0
 
 var _visual_root: Node3D
 var _anim_player: AnimationPlayer
+var _skel: Skeleton3D
 var _anim_prefix: String = "Man_"
 var _current_anim: String = ""
 var _hp_bar_bg: MeshInstance3D
@@ -29,19 +30,27 @@ var _fire_cooldown: float = 0.0
 var _alerted: bool = false
 var _dead: bool = false
 var _death_timer: float = 0.0
+var _recoil_kick: float = 0.0
+var _aim_blend: float = 0.0
+
+var _b_torso: int = -1
+var _b_uarm_r: int = -1
+var _b_larm_r: int = -1
+var _b_uarm_l: int = -1
 
 const TRACER_SCRIPT := preload("res://scripts/bullet_tracer.gd")
 const PICKUP_SCRIPT := preload("res://scripts/pickup.gd")
+const FX_SCRIPT := preload("res://scripts/impact_fx.gd")
 
 func _ready() -> void:
 	if is_hostile:
-		collision_layer = 4 # Layer 3: Enemy
+		collision_layer = 4
 		add_to_group("enemy")
 		GameState.active_enemies.append(self)
 		max_hp = 90.0
 		hp = max_hp
 	else:
-		collision_layer = 8 # Layer 4: NPC
+		collision_layer = 8
 		add_to_group("npc")
 		GameState.active_npcs.append(self)
 	collision_mask = 1 | 2 | 4 | 8
@@ -65,15 +74,20 @@ func _ready() -> void:
 			_visual_root.add_child(inst)
 			GameState.calibrate_realistic_materials(inst, false)
 			_anim_player = _find_anim_player(inst)
+			_skel = _find_skeleton(inst)
 			if model_path.contains("Female_"):
 				_anim_prefix = "Female_"
 			else:
 				_anim_prefix = "Man_"
-			# Attach a visible weapon from guns_pack for hostile raiders
+			if _skel:
+				_b_torso = _skel.find_bone("Torso")
+				_b_uarm_r = _skel.find_bone("UpperArm.R")
+				_b_larm_r = _skel.find_bone("LowerArm.R")
+				_b_uarm_l = _skel.find_bone("UpperArm.L")
+				_skel.skeleton_updated.connect(_on_skeleton_updated)
 			if is_hostile:
 				_attach_raider_prop(inst)
 
-	# Floating overhead indicator for enemies / quest giver
 	if is_hostile:
 		_create_hp_bar()
 	elif is_quest_giver:
@@ -81,7 +95,7 @@ func _ready() -> void:
 
 	patrol_origin = global_position if patrol_origin == Vector3.ZERO else patrol_origin
 	_pick_new_patrol_point()
-	_play_anim("Idle")
+	_play_anim("Idle", 1.0)
 
 func _exit_tree() -> void:
 	if is_hostile:
@@ -98,6 +112,15 @@ func _find_anim_player(root: Node) -> AnimationPlayer:
 			return found
 	return null
 
+func _find_skeleton(root: Node) -> Skeleton3D:
+	if root is Skeleton3D:
+		return root as Skeleton3D
+	for c in root.get_children():
+		var found := _find_skeleton(c)
+		if found:
+			return found
+	return null
+
 func _attach_raider_prop(char_inst: Node3D) -> void:
 	var gun_paths := [
 		"res://assets/models/guns_pack/AssaultRifle_1.glb",
@@ -108,57 +131,73 @@ func _attach_raider_prop(char_inst: Node3D) -> void:
 	if ResourceLoader.exists(gp):
 		var ps := load(gp) as PackedScene
 		if ps:
-			var gun := ps.instantiate()
-			# Attach in front-right waist/chest area in scaled visual coordinates
-			gun.position = Vector3(-0.75, 2.55, 0.7)
-			gun.rotation_degrees = Vector3(0, -90, 0)
-			gun.scale = Vector3(0.45, 0.45, 0.45)
-			char_inst.add_child(gun)
+			var gun := ps.instantiate() as Node3D
+			GameState.calibrate_realistic_materials(gun, true)
+			if _skel:
+				var ba := BoneAttachment3D.new()
+				ba.bone_name = "Palm.R"
+				_skel.add_child(ba)
+				var grip_pivot := Node3D.new()
+				grip_pivot.position = Vector3(0.08, 0.20, 0.08)
+				grip_pivot.rotation_degrees = Vector3(0.0, -90.0, -82.0)
+				grip_pivot.scale = Vector3(0.46, 0.46, 0.46)
+				ba.add_child(grip_pivot)
+				grip_pivot.add_child(gun)
+			else:
+				gun.position = Vector3(-0.75, 2.55, 0.7)
+				gun.rotation_degrees = Vector3(0, -90, 0)
+				gun.scale = Vector3(0.45, 0.45, 0.45)
+				char_inst.add_child(gun)
 
 func _create_hp_bar() -> void:
 	_hp_bar_bg = MeshInstance3D.new()
 	var bg_m := BoxMesh.new()
-	bg_m.size = Vector3(0.92, 0.09, 0.03)
+	bg_m.size = Vector3(0.92, 0.075, 0.025)
 	var bg_mat := StandardMaterial3D.new()
 	bg_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	bg_mat.albedo_color = Color(0.1, 0.1, 0.12, 0.85)
+	bg_mat.albedo_color = Color(0.08, 0.09, 0.12, 0.85)
 	bg_m.material = bg_mat
 	_hp_bar_bg.mesh = bg_m
-	_hp_bar_bg.position = Vector3(0, 2.15, 0)
+	_hp_bar_bg.position = Vector3(0, 2.12, 0)
 	add_child(_hp_bar_bg)
 
 	_hp_bar_fill = MeshInstance3D.new()
 	var fg_m := BoxMesh.new()
-	fg_m.size = Vector3(0.88, 0.06, 0.04)
+	fg_m.size = Vector3(0.88, 0.05, 0.03)
 	var fg_mat := StandardMaterial3D.new()
 	fg_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	fg_mat.albedo_color = Color(0.95, 0.22, 0.22)
+	fg_mat.albedo_color = Color(0.95, 0.24, 0.24)
 	fg_m.material = fg_mat
 	_hp_bar_fill.mesh = fg_m
-	_hp_bar_fill.position = Vector3(0, 2.15, 0)
+	_hp_bar_fill.position = Vector3(0, 2.12, 0)
 	add_child(_hp_bar_fill)
 
 func _create_quest_marker() -> void:
+	# Sleek floating golden diamond ring beacon (instead of giant flat box!)
 	_marker = MeshInstance3D.new()
-	var prism := PrismMesh.new()
-	prism.size = Vector3(0.32, 0.45, 0.32)
+	var sm := SphereMesh.new()
+	sm.radius = 0.13
+	sm.height = 0.26
+	sm.radial_segments = 6
+	sm.rings = 2
 	var mat := StandardMaterial3D.new()
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.albedo_color = Color(1.0, 0.84, 0.22)
+	mat.albedo_color = Color(1.0, 0.86, 0.28)
 	mat.emission_enabled = true
-	mat.emission = Color(1.0, 0.84, 0.22)
-	prism.material = mat
-	_marker.mesh = prism
-	_marker.rotation_degrees = Vector3(180, 0, 0)
-	_marker.position = Vector3(0, 2.35, 0)
+	mat.emission = Color(1.0, 0.82, 0.25)
+	mat.emission_energy_multiplier = 2.2
+	sm.material = mat
+	_marker.mesh = sm
+	_marker.position = Vector3(0, 2.22, 0)
 	add_child(_marker)
 
-func _play_anim(short_name: String, force: bool = false) -> void:
+func _play_anim(short_name: String, spd: float = 1.0, force: bool = false) -> void:
 	if not _anim_player:
 		return
 	var full := _anim_prefix + short_name
 	if not _anim_player.has_animation(full):
 		return
+	_anim_player.speed_scale = spd
 	if _current_anim == full and not force:
 		return
 	_current_anim = full
@@ -167,7 +206,25 @@ func _play_anim(short_name: String, force: bool = false) -> void:
 		anim.loop_mode = Animation.LOOP_LINEAR
 	elif anim:
 		anim.loop_mode = Animation.LOOP_NONE
-	_anim_player.play(full, 0.15)
+	_anim_player.play(full, 0.20)
+
+func _on_skeleton_updated() -> void:
+	if not is_instance_valid(_skel) or _dead or not is_hostile:
+		return
+	if _aim_blend <= 0.05:
+		return
+	var k := _aim_blend
+	if _b_uarm_r >= 0:
+		var q_ur := _skel.get_bone_pose_rotation(_b_uarm_r)
+		var aim_r := Quaternion(Vector3(0.0, 0.0, 1.0), 0.72) * Quaternion(Vector3(1.0, 0.0, 0.0), -0.35 - _recoil_kick * 0.30)
+		_skel.set_bone_pose_rotation(_b_uarm_r, q_ur.slerp(q_ur * aim_r, k))
+	if _b_larm_r >= 0:
+		var q_lr := _skel.get_bone_pose_rotation(_b_larm_r)
+		_skel.set_bone_pose_rotation(_b_larm_r, q_lr.slerp(q_lr * Quaternion(Vector3(0.0, 0.0, 1.0), 0.55), k))
+	if _b_uarm_l >= 0:
+		var q_ul := _skel.get_bone_pose_rotation(_b_uarm_l)
+		var aim_l := Quaternion(Vector3(0.0, 0.0, -1.0), 0.76) * Quaternion(Vector3(0.0, 1.0, 0.0), 0.42)
+		_skel.set_bone_pose_rotation(_b_uarm_l, q_ul.slerp(q_ul * aim_l, k))
 
 func _physics_process(delta: float) -> void:
 	if GameState.is_paused or not GameState.is_game_started:
@@ -179,7 +236,8 @@ func _physics_process(delta: float) -> void:
 			queue_free()
 		return
 
-	# Gravity
+	_recoil_kick = lerpf(_recoil_kick, 0.0, delta * 12.0)
+
 	if not is_on_floor():
 		velocity.y -= 24.0 * delta
 	else:
@@ -192,17 +250,17 @@ func _physics_process(delta: float) -> void:
 
 	move_and_slide()
 
-	# Orient HP bar or marker toward camera
 	var cam := get_viewport().get_camera_3d()
 	if cam:
 		if _hp_bar_bg:
 			_hp_bar_bg.look_at(cam.global_position, Vector3.UP)
 			_hp_bar_fill.look_at(cam.global_position, Vector3.UP)
 		if _marker:
-			_marker.rotation.y += delta * 2.2
-			_marker.position.y = 2.35 + sin(Time.get_ticks_msec() * 0.004) * 0.08
+			_marker.rotation.y += delta * 2.4
+			_marker.position.y = 2.22 + sin(Time.get_ticks_msec() * 0.004) * 0.07
 
 func _process_friendly(delta: float) -> void:
+	_aim_blend = 0.0
 	if is_quest_giver:
 		velocity.x = 0.0
 		velocity.z = 0.0
@@ -210,18 +268,18 @@ func _process_friendly(delta: float) -> void:
 		if is_instance_valid(p) and global_position.distance_to(p.global_position) < 9.0:
 			_face_position(p.global_position, delta * 5.0)
 			if GameState.all_outposts_cleared:
-				_play_anim("Clapping")
+				_play_anim("Clapping", 1.0)
 			else:
-				_play_anim("Idle")
+				_play_anim("Idle", 1.0)
 		else:
-			_play_anim("Idle")
+			_play_anim("Idle", 1.0)
 		return
 
 	var flat_dist := Vector2(global_position.x - _patrol_target.x, global_position.z - _patrol_target.z).length()
 	if flat_dist < 1.2:
 		velocity.x = 0.0
 		velocity.z = 0.0
-		_play_anim("Idle")
+		_play_anim("Idle", 1.0)
 		_wait_timer -= delta
 		if _wait_timer <= 0.0:
 			_pick_new_patrol_point()
@@ -232,7 +290,7 @@ func _process_friendly(delta: float) -> void:
 		velocity.x = dir.x * (move_speed * 0.72)
 		velocity.z = dir.z * (move_speed * 0.72)
 		_face_position(_patrol_target, delta * 6.0)
-		_play_anim("Walk")
+		_play_anim("Walk", 0.90)
 
 func _process_hostile(delta: float) -> void:
 	_fire_cooldown = maxf(0.0, _fire_cooldown - delta)
@@ -245,6 +303,7 @@ func _process_hostile(delta: float) -> void:
 		_alerted = true
 
 	if _alerted and is_instance_valid(p) and not GameState.is_game_over and dist_to_player < detect_range * 1.6:
+		_aim_blend = lerpf(_aim_blend, 1.0, delta * 8.0)
 		_face_position(p.global_position, delta * 8.0)
 		var has_los := _has_line_of_sight(p)
 		if dist_to_player > attack_range * 0.65 or not has_los:
@@ -254,25 +313,25 @@ func _process_hostile(delta: float) -> void:
 				dir = dir.normalized()
 				velocity.x = dir.x * chase_speed
 				velocity.z = dir.z * chase_speed
-				_play_anim("Run")
+				_play_anim("Run", 1.05)
 		else:
-			# Strafe gently while firing
 			var right := global_transform.basis.x
 			var strafe_dir := right * sin(Time.get_ticks_msec() * 0.002 + float(get_instance_id() % 10))
 			velocity.x = strafe_dir.x * 2.1
 			velocity.z = strafe_dir.z * 2.1
-			_play_anim("Idle")
+			_play_anim("Walk", 0.85)
 
 		if has_los and dist_to_player <= attack_range and _fire_cooldown <= 0.0:
 			_fire_at_player(p)
 			_fire_cooldown = randf_range(0.85, 1.35)
 	else:
 		_alerted = false
+		_aim_blend = lerpf(_aim_blend, 0.28, delta * 6.0)
 		var flat_dist := Vector2(global_position.x - _patrol_target.x, global_position.z - _patrol_target.z).length()
 		if flat_dist < 1.2:
 			velocity.x = 0.0
 			velocity.z = 0.0
-			_play_anim("Idle")
+			_play_anim("Idle", 1.0)
 			_wait_timer -= delta
 			if _wait_timer <= 0.0:
 				_pick_new_patrol_point()
@@ -283,7 +342,7 @@ func _process_hostile(delta: float) -> void:
 			velocity.x = dir.x * move_speed
 			velocity.z = dir.z * move_speed
 			_face_position(_patrol_target, delta * 6.0)
-			_play_anim("Walk")
+			_play_anim("Walk", 1.0)
 
 func _face_position(target_pos: Vector3, weight: float) -> void:
 	var dir := target_pos - global_position
@@ -305,7 +364,8 @@ func _has_line_of_sight(target: Node3D) -> bool:
 	return res["collider"] == target
 
 func _fire_at_player(target: Node3D) -> void:
-	var muzzle := global_position + Vector3(0, 1.35, 0) + global_transform.basis.z * 0.6
+	_recoil_kick = 1.0
+	var muzzle := global_position + Vector3(0, 1.38, 0) + global_transform.basis.z * 0.65
 	var aim_pt := target.global_position + Vector3(randf_range(-0.35, 0.35), randf_range(0.8, 1.5), randf_range(-0.35, 0.35))
 	var dir := (aim_pt - muzzle).normalized()
 	var space := get_world_3d().direct_space_state
@@ -317,6 +377,11 @@ func _fire_at_player(target: Node3D) -> void:
 		end_pt = res["position"]
 		if res["collider"] == target:
 			GameState.damage_player(9.0)
+		elif get_parent():
+			var fx := Node3D.new()
+			fx.set_script(FX_SCRIPT)
+			get_parent().add_child(fx)
+			fx.spawn_impact(end_pt, res.get("normal", Vector3.UP), Color(1.0, 0.78, 0.35), 3)
 	var tracer := Node3D.new()
 	tracer.set_script(TRACER_SCRIPT)
 	get_parent().add_child(tracer)
@@ -333,10 +398,10 @@ func take_damage(amount: float) -> void:
 	if _dead:
 		return
 	if not is_hostile:
-		# Friendly NPCs scatter/flinch if hit
 		_pick_new_patrol_point()
 		return
 	_alerted = true
+	_recoil_kick = 0.75
 	hp = maxf(0.0, hp - amount)
 	if _hp_bar_fill:
 		var ratio := hp / max_hp
@@ -349,6 +414,7 @@ func take_damage(amount: float) -> void:
 
 func _die() -> void:
 	_dead = true
+	_aim_blend = 0.0
 	collision_layer = 0
 	collision_mask = 0
 	velocity = Vector3.ZERO
@@ -357,14 +423,13 @@ func _die() -> void:
 		_hp_bar_bg.visible = false
 	if _hp_bar_fill:
 		_hp_bar_fill.visible = false
-	_play_anim("Death", true)
+	_play_anim("Death", 1.0, true)
 	GameState.add_kill(100)
 
 	if outpost_index >= 0 and outpost_index < GameState.outposts.size():
 		GameState.outposts[outpost_index]["remaining"] = maxi(0, GameState.outposts[outpost_index]["remaining"] - 1)
 		GameState.update_outpost_progress()
 
-	# Chance to drop a medkit or ammo crate
 	if randf() < 0.55 and get_parent():
 		var pk := Area3D.new()
 		pk.set_script(PICKUP_SCRIPT)
@@ -374,13 +439,13 @@ func _die() -> void:
 
 func interact() -> String:
 	if not is_quest_giver:
-		return "Citizen: Stay safe out there! Raiders took over the outskirts."
+		return "Citizen: Raiders occupied the outskirts — stay sharp!"
 	if not GameState.all_outposts_cleared:
 		var rem := 0
 		for op in GameState.outposts:
 			rem += op["remaining"]
 		GameState.heal_player(30.0)
-		return "Commander: %d raiders remain across the 3 outposts. Patched your wounds (+30 HP)!" % rem
+		return "Commander Vance: %d raiders remain across the 3 outposts. Patched you up (+30 HP)!" % rem
 	GameState.heal_player(100.0)
 	GameState.refill_all_ammo()
-	return "Commander: Outstanding work securing Horizon District! Full health & ammo restored."
+	return "Commander Vance: Horizon District is liberated! Full health & ammo restored."

@@ -210,59 +210,111 @@ void fragment() {
 	water_mi.position = Vector3(LAKE_CENTER.x, WATER_LEVEL, LAKE_CENTER.y)
 	add_child(water_mi)
 
-	# Wooden Dock & Glowing Lanterns on the western shore of the lake
-	var wood_mat := StandardMaterial3D.new()
-	wood_mat.albedo_texture = tex["bark_albedo"]
-	wood_mat.normal_enabled = true
-	wood_mat.normal_texture = tex["bark_normal"]
-	wood_mat.albedo_color = Color(0.58, 0.46, 0.34)
-	wood_mat.roughness = 0.86
+	# Weathered Plank & Rope Bridge leading into the Lagoon (3/4 reference style)
+	var plank_mat := StandardMaterial3D.new()
+	plank_mat.albedo_texture = tex["plank_albedo"]
+	plank_mat.normal_enabled = true
+	plank_mat.normal_texture = tex["plank_normal"]
+	plank_mat.normal_scale = 0.9
+	plank_mat.roughness = 0.88
 
-	_add_solid_box("LakeDockDeck", Vector3(LAKE_CENTER.x - 24.0, 0.25, LAKE_CENTER.y), Vector3(11.0, 0.24, 3.2), wood_mat)
-	for px in [-28.5, -24.0, -19.5]:
-		for pz in [-1.3, 1.3]:
-			_add_solid_box("DockPost_%d_%d" % [int(px), int(pz * 10)], Vector3(LAKE_CENTER.x + px, -0.5, LAKE_CENTER.y + pz), Vector3(0.28, 2.2, 0.28), wood_mat)
+	var post_mat := StandardMaterial3D.new()
+	post_mat.albedo_texture = tex["bark_albedo"]
+	post_mat.normal_enabled = true
+	post_mat.normal_texture = tex["bark_normal"]
+	post_mat.albedo_color = Color(0.65, 0.56, 0.45)
+	post_mat.roughness = 0.88
 
-	# Two glowing dock lanterns (bloom + reflection!)
+	var rope_mat := StandardMaterial3D.new()
+	rope_mat.albedo_color = Color(0.55, 0.45, 0.31)
+	rope_mat.roughness = 0.95
+
+	# Collision deck for smooth walking across the bridge
+	var bridge_col := StaticBody3D.new()
+	bridge_col.name = "LagoonBridgeCollider"
+	bridge_col.collision_layer = 1
+	bridge_col.position = Vector3(LAKE_CENTER.x - 21.0, 0.28, LAKE_CENTER.y)
+	var bcol_shape := CollisionShape3D.new()
+	var bbs := BoxShape3D.new()
+	bbs.size = Vector3(17.5, 0.26, 3.2)
+	bcol_shape.shape = bbs
+	bridge_col.add_child(bcol_shape)
+	add_child(bridge_col)
+
+	var plank_count := 22
+	for i in range(plank_count):
+		var t := float(i) / float(plank_count - 1)
+		var px := lerpf(-29.5, -12.5, t)
+		var sag := -sin(t * PI) * 0.14
+		var tilt := sin(float(i) * 1.7) * 0.025
+		var plank := MeshInstance3D.new()
+		var pbm := BoxMesh.new()
+		pbm.size = Vector3(0.62, 0.14, 3.1)
+		pbm.material = plank_mat
+		plank.mesh = pbm
+		plank.position = Vector3(LAKE_CENTER.x + px, 0.34 + sag, LAKE_CENTER.y)
+		plank.rotation.x = tilt
+		add_child(plank)
+
+	var post_xs := [-29.0, -24.8, -20.6, -16.4, -12.6]
+	for p_i in range(post_xs.size()):
+		var px: float = post_xs[p_i]
+		for pz in [-1.45, 1.45]:
+			_add_solid_box("BridgePost_%d_%d" % [p_i, int(pz * 10)], Vector3(LAKE_CENTER.x + px, 0.25, LAKE_CENTER.y + pz), Vector3(0.24, 2.3, 0.24), post_mat)
+		if p_i < post_xs.size() - 1:
+			var nx: float = post_xs[p_i + 1]
+			var mid_x := (px + nx) * 0.5
+			var seg_len := absf(nx - px)
+			for pz in [-1.45, 1.45]:
+				_add_flat_slab("RopeTop_%d_%d" % [p_i, int(pz * 10)], Vector3(LAKE_CENTER.x + mid_x, 1.18, LAKE_CENTER.y + pz), Vector3(seg_len, 0.07, 0.07), rope_mat)
+				_add_flat_slab("RopeMid_%d_%d" % [p_i, int(pz * 10)], Vector3(LAKE_CENTER.x + mid_x, 0.78, LAKE_CENTER.y + pz), Vector3(seg_len, 0.05, 0.05), rope_mat)
+
+	# Glowing bridge end lanterns (bloom + reflection!)
 	var lantern_mat := StandardMaterial3D.new()
 	lantern_mat.albedo_color = Color(1.0, 0.85, 0.45)
 	lantern_mat.emission_enabled = true
 	lantern_mat.emission = Color(1.0, 0.78, 0.35)
 	lantern_mat.emission_energy_multiplier = 2.4
-	for pz in [-1.3, 1.3]:
-		_add_flat_slab("DockLantern_%d" % int(pz * 10), Vector3(LAKE_CENTER.x - 19.5, 0.78, LAKE_CENTER.y + pz), Vector3(0.32, 0.38, 0.32), lantern_mat)
+	for pz in [-1.45, 1.45]:
+		_add_flat_slab("DockLantern_%d" % int(pz * 10), Vector3(LAKE_CENTER.x - 12.6, 1.54, LAKE_CENTER.y + pz), Vector3(0.30, 0.34, 0.30), lantern_mat)
 		var dl := OmniLight3D.new()
 		dl.light_color = Color(1.0, 0.78, 0.40)
 		dl.light_energy = 1.6
 		dl.omni_range = 12.0
-		dl.position = Vector3(LAKE_CENTER.x - 19.5, 1.0, LAKE_CENTER.y + pz)
+		dl.position = Vector3(LAKE_CENTER.x - 12.6, 1.75, LAKE_CENTER.y + pz)
 		add_child(dl)
 		if dn and dn.has_method("register_street_light"):
 			dn.register_street_light(dl)
 
-	# Rocky cliff & animated waterfall on far east edge of the lake
+	# Rocky cliff & multi-stream animated waterfall + splash mist (5/8 reference style)
 	var cliff_mat := StandardMaterial3D.new()
 	cliff_mat.albedo_texture = tex["rock_albedo"]
 	cliff_mat.normal_enabled = true
 	cliff_mat.normal_texture = tex["rock_normal"]
 	cliff_mat.uv1_scale = Vector3(3, 3, 3)
 	cliff_mat.roughness = 0.92
-	_add_solid_box("WaterfallCliffL", Vector3(LAKE_CENTER.x + 28.0, 6.0, LAKE_CENTER.y - 6.5), Vector3(10.0, 16.0, 9.0), cliff_mat)
-	_add_solid_box("WaterfallCliffR", Vector3(LAKE_CENTER.x + 28.0, 6.0, LAKE_CENTER.y + 6.5), Vector3(10.0, 16.0, 9.0), cliff_mat)
+	_add_solid_box("WaterfallCliffL", Vector3(LAKE_CENTER.x + 28.0, 6.0, LAKE_CENTER.y - 6.8), Vector3(10.0, 16.0, 8.5), cliff_mat)
+	_add_solid_box("WaterfallCliffR", Vector3(LAKE_CENTER.x + 28.0, 6.0, LAKE_CENTER.y + 6.8), Vector3(10.0, 16.0, 8.5), cliff_mat)
 	_add_solid_box("WaterfallCliffBack", Vector3(LAKE_CENTER.x + 31.5, 6.0, LAKE_CENTER.y), Vector3(6.0, 16.0, 16.0), cliff_mat)
 
 	var wf_shader := Shader.new()
 	wf_shader.code = """
 shader_type spatial;
-render_mode blend_mix, cull_disabled;
+render_mode blend_mix, cull_disabled, depth_draw_never;
 uniform sampler2D water_normal : hint_normal, filter_linear_mipmap, repeat_enable;
 void fragment() {
-	vec2 uv = UV * vec2(2.0, 4.0) - vec2(0.0, TIME * 1.4);
-	float streak = texture(water_normal, uv).r;
-	float foam = smoothstep(0.32, 0.78, streak) * 0.55 + 0.45;
-	ALBEDO = mix(vec3(0.45, 0.68, 0.80), vec3(0.92, 0.96, 1.0), foam);
-	ROUGHNESS = 0.25;
-	ALPHA = 0.82;
+	float edge_x = smoothstep(0.0, 0.16, UV.x) * (1.0 - smoothstep(0.84, 1.0, UV.x));
+	float stream_split = 0.52 + 0.48 * sin(UV.x * 26.0 + sin(UV.y * 5.0 - TIME * 2.0) * 0.8);
+	vec2 uv1 = UV * vec2(3.5, 5.5) - vec2(0.0, TIME * 1.65);
+	vec2 uv2 = UV * vec2(6.0, 8.0) - vec2(0.0, TIME * 2.35);
+	float n1 = texture(water_normal, uv1).r;
+	float n2 = texture(water_normal, uv2).g;
+	float foam = smoothstep(0.28, 0.82, n1 * 0.6 + n2 * 0.4);
+	float splash = smoothstep(0.75, 1.0, UV.y);
+	vec3 col = mix(vec3(0.42, 0.68, 0.82), vec3(0.95, 0.98, 1.0), clamp(foam * 0.8 + splash * 0.55, 0.0, 1.0));
+	ALBEDO = col;
+	ROUGHNESS = 0.22;
+	ALPHA = clamp(edge_x * (0.45 + stream_split * 0.45 + splash * 0.35), 0.0, 0.90);
 }
 """
 	var wf_mat := ShaderMaterial.new()
@@ -271,12 +323,38 @@ void fragment() {
 	var wf := MeshInstance3D.new()
 	wf.name = "Waterfall"
 	var wqm := QuadMesh.new()
-	wqm.size = Vector2(5.2, 13.5)
+	wqm.size = Vector2(5.6, 13.5)
 	wqm.material = wf_mat
 	wf.mesh = wqm
 	wf.position = Vector3(LAKE_CENTER.x + 25.5, 6.0, LAKE_CENTER.y)
 	wf.rotation_degrees.y = -90.0
 	add_child(wf)
+
+	# Splash mist & sunlit volumetric-style rays over lagoon (7/10 reference style)
+	var ray_shader := Shader.new()
+	ray_shader.code = """
+shader_type spatial;
+render_mode blend_add, unshaded, cull_disabled, depth_draw_never;
+void fragment() {
+	float hx = smoothstep(0.0, 0.35, UV.x) * (1.0 - smoothstep(0.65, 1.0, UV.x));
+	float vy = smoothstep(0.0, 0.25, UV.y) * (1.0 - smoothstep(0.55, 1.0, UV.y));
+	float shimmer = 0.85 + 0.15 * sin(TIME * 0.8 + UV.x * 6.0);
+	ALBEDO = vec3(1.0, 0.91, 0.72) * shimmer;
+	ALPHA = hx * vy * 0.11;
+}
+"""
+	var ray_mat := ShaderMaterial.new()
+	ray_mat.shader = ray_shader
+	for r_i in range(3):
+		var ray := MeshInstance3D.new()
+		ray.name = "SunRay_%d" % r_i
+		var rqm := QuadMesh.new()
+		rqm.size = Vector2(7.0, 22.0)
+		rqm.material = ray_mat
+		ray.mesh = rqm
+		ray.position = Vector3(LAKE_CENTER.x - 12.0 + float(r_i) * 11.0, 8.5, LAKE_CENTER.y + float(r_i - 1) * 7.0)
+		ray.rotation_degrees = Vector3(12.0, -35.0, -22.0)
+		add_child(ray)
 
 func _build_roads_and_plaza(tex: Dictionary) -> void:
 	var road_mat := StandardMaterial3D.new()
@@ -618,6 +696,97 @@ func _build_instanced_foliage(tex: Dictionary) -> void:
 
 	_add_foliage_multimesh("InstancedGrass", tuft_mesh_grass, grass_transforms)
 	_add_foliage_multimesh("InstancedWildflowers", tuft_mesh_flower, flower_transforms)
+
+	# Lush Broadleaf Ferns & Red Heliconia Flowers around the Lagoon & Bridge
+	var broadleaf_mesh := _build_crossed_tuft_mesh(1.45, 1.35, tex["broadleaf_tex"])
+	var heliconia_mesh := _build_crossed_tuft_mesh(0.95, 1.50, tex["heliconia_tex"])
+	var fern_xf: Array[Transform3D] = []
+	var heli_xf: Array[Transform3D] = []
+	for k in range(85):
+		var ang := rng.randf() * TAU
+		var rad := rng.randf_range(LAKE_RADIUS - 3.5, LAKE_RADIUS + 8.5)
+		var lx := LAKE_CENTER.x + cos(ang) * rad
+		var lz := LAKE_CENTER.y + sin(ang) * rad
+		var ly := get_terrain_height(lx, lz)
+		if ly < WATER_LEVEL + 0.05:
+			continue
+		var sc := rng.randf_range(0.85, 1.45)
+		var xf := Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(sc, sc, sc)), Vector3(lx, ly + 0.65 * sc, lz))
+		if k % 4 == 0:
+			heli_xf.append(xf)
+		else:
+			fern_xf.append(xf)
+	_add_foliage_multimesh("LagoonBroadleafFerns", broadleaf_mesh, fern_xf)
+	_add_foliage_multimesh("LagoonHeliconias", heliconia_mesh, heli_xf)
+
+	# Animated Fluttering Butterflies around the Bridge, Lagoon & Flowers
+	_build_butterflies(rng)
+
+func _build_butterflies(rng: RandomNumberGenerator) -> void:
+	var bf_shader := Shader.new()
+	bf_shader.code = """
+shader_type spatial;
+render_mode cull_disabled, unshaded;
+
+void vertex() {
+	float phase = float(INSTANCE_ID) * 1.9;
+	float flap = sin(TIME * 14.0 + phase) * 0.85;
+	// Hinged wing flap along X axis + gentle hovering drift
+	VERTEX.y += abs(VERTEX.x) * flap;
+	VERTEX.y += sin(TIME * 2.4 + phase) * 0.25;
+	VERTEX.x += sin(TIME * 1.1 + phase) * 0.35;
+	VERTEX.z += cos(TIME * 0.9 + phase) * 0.35;
+}
+
+void fragment() {
+	float wing_mask = smoothstep(0.02, 0.14, abs(UV.x - 0.5)) * (1.0 - smoothstep(0.32, 0.50, length(UV - vec2(0.5))));
+	if (wing_mask < 0.22) discard;
+	vec3 morpho = vec3(0.18, 0.62, 0.96);
+	vec3 monarch = vec3(0.95, 0.65, 0.16);
+	vec3 col = mix(morpho, monarch, step(0.5, fract(COLOR.r * 3.7)));
+	ALBEDO = col * (0.65 + 0.35 * sin(UV.y * 12.0));
+}
+"""
+	var bf_mat := ShaderMaterial.new()
+	bf_mat.shader = bf_shader
+
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var s := 0.18
+	st.set_uv(Vector2(0, 1)); st.add_vertex(Vector3(-s, 0, s * 0.7))
+	st.set_uv(Vector2(1, 1)); st.add_vertex(Vector3(s, 0, s * 0.7))
+	st.set_uv(Vector2(1, 0)); st.add_vertex(Vector3(s, 0, -s * 0.7))
+	st.set_uv(Vector2(0, 1)); st.add_vertex(Vector3(-s, 0, s * 0.7))
+	st.set_uv(Vector2(1, 0)); st.add_vertex(Vector3(s, 0, -s * 0.7))
+	st.set_uv(Vector2(0, 0)); st.add_vertex(Vector3(-s, 0, -s * 0.7))
+	var bf_mesh := st.commit()
+	bf_mesh.surface_set_material(0, bf_mat)
+
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_colors = true
+	mm.mesh = bf_mesh
+	mm.instance_count = 32
+	for i in range(32):
+		var bx: float
+		var bz: float
+		if i < 20:
+			var ang := rng.randf() * TAU
+			var rad := rng.randf_range(8.0, LAKE_RADIUS - 2.0)
+			bx = LAKE_CENTER.x - 10.0 + cos(ang) * rad * 0.7
+			bz = LAKE_CENTER.y + sin(ang) * rad * 0.7
+		else:
+			bx = rng.randf_range(-42.0, 42.0)
+			bz = rng.randf_range(-42.0, 42.0)
+		var by := maxf(WATER_LEVEL + 1.0, get_terrain_height(bx, bz) + rng.randf_range(0.8, 2.5))
+		mm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, rng.randf() * TAU), Vector3(bx, by, bz)))
+		mm.set_instance_color(i, Color(rng.randf(), 0.5, 0.5, 1.0))
+
+	var mmi := MultiMeshInstance3D.new()
+	mmi.name = "Butterflies"
+	mmi.multimesh = mm
+	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(mmi)
 
 func _build_crossed_tuft_mesh(w: float, h: float, albedo_tex: Texture2D) -> Mesh:
 	var st := SurfaceTool.new()

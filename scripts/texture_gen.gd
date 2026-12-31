@@ -31,6 +31,10 @@ static func get_textures() -> Dictionary:
 	_cache["foliage_pine"] = _make_pine_branch_tex(128)
 	_cache["grass_tuft"] = _make_grass_tuft_tex(128)
 	_cache["flower_tuft"] = _make_flower_tuft_tex(128)
+	_cache["plank_albedo"] = _make_plank_albedo(256)
+	_cache["plank_normal"] = _make_plank_normal(256)
+	_cache["broadleaf_tex"] = _make_broadleaf_tex(128)
+	_cache["heliconia_tex"] = _make_heliconia_tex(128)
 
 	return _cache
 
@@ -200,5 +204,84 @@ static func _make_flower_tuft_tex(sz: int) -> ImageTexture:
 					var py := by + dy
 					if px >= 0 and px < sz and py >= 0 and py < sz:
 						img.set_pixel(px, py, bl["c"])
+	img.generate_mipmaps()
+	return ImageTexture.create_from_image(img)
+
+static func _make_plank_albedo(sz: int) -> ImageTexture:
+	var n := _make_noise(1212, 0.08, 4)
+	var moss_n := _make_noise(1313, 0.05, 3)
+	var img := Image.create(sz, sz, false, Image.FORMAT_RGBA8)
+	var plank_h := sz / 4
+	for y in range(sz):
+		var row := y / plank_h
+		var gy := y % plank_h
+		for x in range(sz):
+			var grain := n.get_noise_2d(float(x) * 0.35, float(y) * 2.2) * 0.5 + 0.5
+			var base := Color(0.24, 0.16, 0.10).lerp(Color(0.38, 0.27, 0.18), grain)
+			if row % 2 == 1:
+				base = base.darkened(0.08)
+			var m := moss_n.get_noise_2d(float(x), float(y))
+			if m > 0.26 and (x < 34 or x > sz - 34):
+				base = base.lerp(Color(0.16, 0.28, 0.10), clampf((m - 0.26) * 2.6, 0.0, 0.75))
+			if gy < 3 or gy > plank_h - 3:
+				base = base.darkened(0.55)
+			img.set_pixel(x, y, base)
+	img.generate_mipmaps()
+	return ImageTexture.create_from_image(img)
+
+static func _make_plank_normal(sz: int) -> ImageTexture:
+	var n := _make_noise(1212, 0.10, 4)
+	var img := Image.create(sz, sz, false, Image.FORMAT_L8)
+	var plank_h := sz / 4
+	for y in range(sz):
+		var gy := y % plank_h
+		for x in range(sz):
+			var v := 0.65 + n.get_noise_2d(float(x) * 0.4, float(y) * 2.2) * 0.22
+			if gy < 3 or gy > plank_h - 3:
+				v = 0.18
+			img.set_pixel(x, y, Color(v, v, v))
+	img.bump_map_to_normal_map(3.2)
+	img.generate_mipmaps()
+	return ImageTexture.create_from_image(img)
+
+static func _make_broadleaf_tex(sz: int) -> ImageTexture:
+	var img := Image.create(sz, sz, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0, 0, 0, 0))
+	for y in range(sz):
+		var v := float(y) / float(sz - 1) # 0 top -> 1 bottom
+		var width_curve := sin(v * PI) * 0.46
+		var cx := float(sz) * 0.5
+		for x in range(sz):
+			var dx := absf(float(x) - cx) / float(sz)
+			if dx > width_curve:
+				continue
+			# Subtle split-leaf fenestrations like monstera/palm leaves
+			var vein := absf(sin((v * 7.0 + dx * 4.5) * PI))
+			if dx > width_curve * 0.58 and vein < 0.22:
+				continue
+			var shade := 0.72 + 0.34 * (1.0 - dx / maxf(0.05, width_curve)) * (1.0 - v * 0.25)
+			var col := Color(0.11 * shade, 0.31 * shade, 0.10 * shade, 1.0)
+			if dx < 0.025:
+				col = Color(0.22, 0.38, 0.14, 1.0)
+			img.set_pixel(x, y, col)
+	img.generate_mipmaps()
+	return ImageTexture.create_from_image(img)
+
+static func _make_heliconia_tex(sz: int) -> ImageTexture:
+	var img := _make_grass_tuft_tex(sz).get_image()
+	# Tall tropical red-orange lobster-claw heliconia flower spikes
+	for i in range(6):
+		var by := int(float(sz) * (0.14 + float(i) * 0.095))
+		var dir := -1 if (i % 2 == 0) else 1
+		var bx := int(float(sz) * 0.5) + dir * 7
+		for dy in range(-6, 7):
+			for dx in range(-10, 11):
+				if dx * dx * 0.5 + dy * dy <= 28:
+					var px := bx + dx
+					var py := by + dy
+					if px >= 0 and px < sz and py >= 0 and py < sz:
+						var tip_k := clampf(float(abs(dx)) / 10.0, 0.0, 1.0)
+						var c := Color(0.82, 0.22, 0.10).lerp(Color(0.95, 0.62, 0.16), tip_k)
+						img.set_pixel(px, py, c)
 	img.generate_mipmaps()
 	return ImageTexture.create_from_image(img)

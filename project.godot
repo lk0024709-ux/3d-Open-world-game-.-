@@ -14,7 +14,7 @@ config/name="Horizon District 3D"
 config/description="3D Open-World Action & Exploration Game built in Godot 4 with Quaternius CC0 Low-Poly Assets."
 run/main_scene="res://scenes/main.tscn"
 config/features=PackedStringArray("4.3", "GL Compatibility")
-config/icon="res://icon.svg"
+config/icon="res://assets/icons/icon_512.png"
 
 [autoload]
 

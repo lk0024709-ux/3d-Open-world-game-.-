@@ -133,42 +133,41 @@ func _make_pill_btn(txt: String, sz: Vector2) -> Button:
 	b.add_theme_stylebox_override("hover", sb)
 	return b
 
-func _place_anchored(ctrl: Control, ax: float, ay: float, ox: float, oy: float, sz: Vector2) -> void:
-	ctrl.anchor_left = ax
-	ctrl.anchor_right = ax
-	ctrl.anchor_top = ay
-	ctrl.anchor_bottom = ay
-	ctrl.offset_left = ox
-	ctrl.offset_top = oy
-	ctrl.offset_right = ox + sz.x
-	ctrl.offset_bottom = oy + sz.y
+func _place_abs(ctrl: Control, x: float, y: float, sz: Vector2) -> void:
+	ctrl.anchor_left = 0.0
+	ctrl.anchor_right = 0.0
+	ctrl.anchor_top = 0.0
+	ctrl.anchor_bottom = 0.0
+	ctrl.position = Vector2(x, y)
+	ctrl.size = sz
 
 func _layout_controls() -> void:
-	var vp_rect := get_viewport_rect().size
-	var w := size.x if size.x >= 100.0 else vp_rect.x
-	var h := size.y if size.y >= 100.0 else vp_rect.y
+	var vp := get_viewport_rect().size
+	var w := vp.x
+	var h := vp.y
 	if w < 100.0 or h < 100.0:
-		return
+		w = 1280.0
+		h = 720.0
 
-	_joy_default_center = Vector2(118.0, h - 188.0)
+	_joy_default_center = Vector2(104.0, h - 168.0)
 	if _move_touch_id == -1:
 		_joy_center = _joy_default_center
 		_joy_knob_pos = _joy_center
 
-	# Bottom-right action cluster (anchored to bottom-right so it never stacks at 0,0)
-	_place_anchored(_btn_fire, 1.0, 1.0, -104.0, -206.0, Vector2(82, 82))
-	_place_anchored(_btn_aim, 1.0, 1.0, -176.0, -186.0, Vector2(58, 58))
-	_place_anchored(_btn_jump, 1.0, 1.0, -96.0, -276.0, Vector2(58, 58))
-	_place_anchored(_btn_reload, 1.0, 1.0, -166.0, -254.0, Vector2(50, 50))
-	_place_anchored(_btn_crouch, 1.0, 1.0, -238.0, -182.0, Vector2(50, 50))
-	_place_anchored(_btn_next_gun, 1.0, 1.0, -238.0, -252.0, Vector2(54, 54))
+	# Ergonomic right-thumb action arc clearly visible above the compact bottom-right ammo pill
+	_place_abs(_btn_fire, w - 102.0, h - 196.0, Vector2(78, 78))
+	_place_abs(_btn_aim, w - 174.0, h - 180.0, Vector2(56, 56))
+	_place_abs(_btn_jump, w - 94.0, h - 266.0, Vector2(56, 56))
+	_place_abs(_btn_reload, w - 164.0, h - 246.0, Vector2(48, 48))
+	_place_abs(_btn_crouch, w - 234.0, h - 174.0, Vector2(48, 48))
+	_place_abs(_btn_next_gun, w - 234.0, h - 238.0, Vector2(52, 52))
 
-	# Top-left utility pills placed cleanly to the RIGHT of the objectives panel (278px)
-	_place_anchored(_btn_pause, 0.0, 0.0, 282.0, 16.0, Vector2(96, 36))
-	_place_anchored(_btn_cam, 0.0, 0.0, 282.0, 58.0, Vector2(114, 36))
+	# Clean utility pills next to the compact top-left objective chip
+	_place_abs(_btn_pause, 232.0, 12.0, Vector2(88, 32))
+	_place_abs(_btn_cam, 326.0, 12.0, Vector2(96, 32))
 
 	# Center interact prompt
-	_place_anchored(_btn_interact, 0.5, 0.5, -70.0, 68.0, Vector2(140, 44))
+	_place_abs(_btn_interact, w * 0.5 - 66.0, h * 0.5 + 56.0, Vector2(132, 38))
 	queue_redraw()
 
 func _process(_delta: float) -> void:

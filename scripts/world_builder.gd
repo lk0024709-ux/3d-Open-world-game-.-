@@ -123,8 +123,8 @@ void fragment() {
 	vec3 s_nrm = texture(snow_normal, uv_s).rgb;
 
 	float slope = 1.0 - clamp(v_world_normal.y, 0.0, 1.0);
-	float rock_mix = smoothstep(0.16, 0.42, slope);
-	float snow_mix = smoothstep(9.5, 15.0, v_world_pos.y) * (1.0 - smoothstep(0.38, 0.68, slope));
+	float rock_mix = smoothstep(0.14, 0.38, slope);
+	float snow_mix = smoothstep(15.5, 22.0, v_world_pos.y) * (1.0 - smoothstep(0.32, 0.58, slope));
 	float shore_mix = 1.0 - smoothstep(-0.35, 0.45, v_world_pos.y);
 
 	vec3 col = mix(g_col, r_col, rock_mix);

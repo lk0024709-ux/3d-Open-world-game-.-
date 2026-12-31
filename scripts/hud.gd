@@ -56,56 +56,56 @@ func _build_ui() -> void:
 	_hud_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_hud_root)
 
-	# --- TOP LEFT: Missions & Score ---
-	var tl_panel := _make_panel(Vector2(16, 16), Vector2(256, 154))
+	# --- TOP LEFT: Compact Missions & Score ---
+	var tl_panel := _make_panel(Vector2(12, 12), Vector2(212, 124))
 	_hud_root.add_child(tl_panel)
 	var tl_box := VBoxContainer.new()
 	tl_box.set_anchors_preset(Control.PRESET_FULL_RECT)
-	tl_box.offset_left = 12
-	tl_box.offset_right = -12
-	tl_box.offset_top = 8
-	tl_box.offset_bottom = -8
+	tl_box.offset_left = 10
+	tl_box.offset_right = -10
+	tl_box.offset_top = 6
+	tl_box.offset_bottom = -6
 	tl_panel.add_child(tl_box)
 
 	_score_label = Label.new()
-	_score_label.add_theme_font_size_override("font_size", 15)
+	_score_label.add_theme_font_size_override("font_size", 13)
 	_score_label.add_theme_color_override("font_color", Color(1.0, 0.86, 0.35))
 	tl_box.add_child(_score_label)
 
 	_mission_label = Label.new()
-	_mission_label.add_theme_font_size_override("font_size", 12)
+	_mission_label.add_theme_font_size_override("font_size", 11)
 	_mission_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	tl_box.add_child(_mission_label)
 
-	# --- TOP CENTER: Compass + FPS Pill + Notices ---
-	var tc_panel := _make_panel(Vector2.ZERO, Vector2(360, 50))
+	# --- TOP CENTER: Slim Compass + FPS Pill + Notices ---
+	var tc_panel := _make_panel(Vector2.ZERO, Vector2(290, 42))
 	tc_panel.anchor_left = 0.5
 	tc_panel.anchor_right = 0.5
-	tc_panel.offset_left = -180
-	tc_panel.offset_right = 180
+	tc_panel.offset_left = -145
+	tc_panel.offset_right = 145
 	tc_panel.offset_top = 12
-	tc_panel.offset_bottom = 62
+	tc_panel.offset_bottom = 54
 	tc_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_hud_root.add_child(tc_panel)
 
 	var tc_box := VBoxContainer.new()
 	tc_box.set_anchors_preset(Control.PRESET_FULL_RECT)
-	tc_box.offset_left = 10
-	tc_box.offset_right = -10
-	tc_box.offset_top = 5
-	tc_box.offset_bottom = -5
+	tc_box.offset_left = 8
+	tc_box.offset_right = -8
+	tc_box.offset_top = 3
+	tc_box.offset_bottom = -3
 	tc_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	tc_panel.add_child(tc_box)
 
 	_compass_label = Label.new()
 	_compass_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_compass_label.add_theme_font_size_override("font_size", 13)
+	_compass_label.add_theme_font_size_override("font_size", 12)
 	_compass_label.add_theme_color_override("font_color", Color(0.95, 0.98, 1.0))
 	tc_box.add_child(_compass_label)
 
 	_fps_label = Label.new()
 	_fps_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_fps_label.add_theme_font_size_override("font_size", 11)
+	_fps_label.add_theme_font_size_override("font_size", 10)
 	_fps_label.add_theme_color_override("font_color", Color(0.45, 0.95, 0.65))
 	tc_box.add_child(_fps_label)
 
@@ -449,12 +449,12 @@ func _make_panel(pos: Vector2, sz: Vector2) -> Panel:
 	p.position = pos
 	p.size = sz
 	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.06, 0.09, 0.14, 0.72)
+	sb.bg_color = Color(0.05, 0.08, 0.13, 0.44)
 	sb.border_width_left = 1
 	sb.border_width_top = 1
 	sb.border_width_right = 1
 	sb.border_width_bottom = 1
-	sb.border_color = Color(0.32, 0.56, 0.82, 0.45)
+	sb.border_color = Color(0.45, 0.72, 0.95, 0.28)
 	sb.corner_radius_top_left = 8
 	sb.corner_radius_top_right = 8
 	sb.corner_radius_bottom_left = 8

@@ -164,6 +164,8 @@ func _load_weapon_viewmodel(slot_index: int) -> void:
 	_weapon_anim = _find_anim_player(_weapon_instance)
 
 	# Normalize armature root orientation & scale per Quaternius FPS gun rig
+	# Most guns (Revolver, P90, Rifle, Shotgun, SniperRifle) have Y-up barrels in their rest pose,
+	# so rotating -90 deg on X aims them straight forward along -Z toward the crosshair.
 	var wid: String = w["id"]
 	for child in _weapon_instance.get_children():
 		if child is Node3D and not (child is AnimationPlayer):
@@ -171,16 +173,16 @@ func _load_weapon_viewmodel(slot_index: int) -> void:
 			if wid == "pistol":
 				(child as Node3D).rotation_degrees = Vector3(0, 90, 0)
 			else:
-				(child as Node3D).rotation_degrees = Vector3(0, 0, 0)
+				(child as Node3D).rotation_degrees = Vector3(-90, 0, 0)
 
 	if wid == "pistol":
-		_weapon_instance.scale = Vector3(0.036, 0.036, 0.036)
+		_weapon_instance.scale = Vector3(0.032, 0.032, 0.032)
 	elif wid == "revolver":
-		_weapon_instance.scale = Vector3(0.042, 0.042, 0.042)
+		_weapon_instance.scale = Vector3(0.034, 0.034, 0.034)
 	elif wid == "p90":
-		_weapon_instance.scale = Vector3(0.052, 0.052, 0.052)
+		_weapon_instance.scale = Vector3(0.044, 0.044, 0.044)
 	else:
-		_weapon_instance.scale = Vector3(0.062, 0.062, 0.062)
+		_weapon_instance.scale = Vector3(0.052, 0.052, 0.052)
 
 func _find_anim_player(root: Node) -> AnimationPlayer:
 	if root is AnimationPlayer:

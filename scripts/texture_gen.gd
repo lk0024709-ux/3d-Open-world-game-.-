@@ -13,8 +13,8 @@ static func get_textures() -> Dictionary:
 	_cache["rock_albedo"] = _make_noise_tex(256, 202, 0.045, 5, Color(0.20, 0.19, 0.18), Color(0.42, 0.40, 0.38))
 	_cache["rock_normal"] = _make_noise_normal(256, 202, 0.045, 5, 4.2)
 
-	_cache["snow_albedo"] = _make_noise_tex(256, 303, 0.035, 3, Color(0.70, 0.75, 0.82), Color(0.86, 0.89, 0.94))
-	_cache["snow_normal"] = _make_noise_normal(256, 303, 0.035, 3, 1.4)
+	_cache["snow_albedo"] = _make_noise_tex(256, 303, 0.035, 3, Color(0.46, 0.51, 0.58), Color(0.64, 0.69, 0.75))
+	_cache["snow_normal"] = _make_noise_normal(256, 303, 0.035, 3, 1.8)
 
 	_cache["asphalt_albedo"] = _make_noise_tex(256, 404, 0.24, 3, Color(0.10, 0.11, 0.12), Color(0.18, 0.19, 0.21))
 	_cache["asphalt_normal"] = _make_noise_normal(256, 404, 0.24, 3, 2.6)

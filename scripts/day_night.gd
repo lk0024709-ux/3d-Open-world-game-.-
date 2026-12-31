@@ -5,6 +5,9 @@ extends Node
 
 var _street_lights: Array[OmniLight3D] = []
 
+func _ready() -> void:
+	AutoGraphics.register_scene_nodes(sun_light, world_env)
+
 func register_street_light(light: OmniLight3D) -> void:
 	_street_lights.append(light)
 
@@ -36,7 +39,7 @@ func _apply_lighting(t: float) -> void:
 		sun_light.light_color = col
 		if elevation > -0.05:
 			sun_light.light_energy = lerpf(0.15, 1.35, clampf(elevation / 0.6, 0.0, 1.0))
-			sun_light.shadow_enabled = true
+			sun_light.shadow_enabled = AutoGraphics.shadows_allowed()
 		else:
 			# Moonlit night directional fill
 			sun_light.rotation.x = angle_rad - PI * 0.25

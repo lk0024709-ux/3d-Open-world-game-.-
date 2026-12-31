@@ -33,6 +33,19 @@ var is_paused: bool = false
 var is_game_over: bool = false
 var is_third_person: bool = false
 
+# Mobile / Touch Controls State (consumed by Player, driven by TouchControls)
+var touch_controls_enabled: bool = false
+var touch_move_vec: Vector2 = Vector2.ZERO
+var touch_sprint: bool = false
+var touch_fire_held: bool = false
+var touch_aim_held: bool = false
+var touch_crouch: bool = false
+var touch_look_delta: Vector2 = Vector2.ZERO
+var touch_jump_queued: bool = false
+
+func is_mobile_platform() -> bool:
+	return OS.has_feature("android") or OS.has_feature("ios") or DisplayServer.is_touchscreen_available()
+
 var max_health: float = 100.0
 var health: float = 100.0
 var max_stamina: float = 100.0
@@ -59,6 +72,7 @@ var active_pickups: Array[Node3D] = []
 var building_footprints: Array[Dictionary] = []
 
 func _ready() -> void:
+	touch_controls_enabled = is_mobile_platform()
 	reset_run()
 
 func reset_run() -> void:

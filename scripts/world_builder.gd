@@ -6,7 +6,7 @@ const NPC_SCRIPT := preload("res://scripts/npc_character.gd")
 const PICKUP_SCRIPT := preload("res://scripts/pickup.gd")
 
 const WORLD_HALF := 210.0
-const GRID_N := 84
+const GRID_N := 64
 
 func _ready() -> void:
 	rebuild_world()

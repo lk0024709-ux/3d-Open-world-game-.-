@@ -1,8 +1,10 @@
 extends CanvasLayer
 
 const MINIMAP_SCRIPT := preload("res://scripts/minimap.gd")
+const TOUCH_CONTROLS_SCRIPT := preload("res://scripts/touch_controls.gd")
 
 var _hud_root: Control
+var _touch_controls: Control
 var _start_panel: Control
 var _pause_panel: Control
 var _gameover_panel: Control
@@ -12,10 +14,11 @@ var _health_label: Label
 var _stamina_bar: ProgressBar
 var _weapon_name_label: Label
 var _ammo_label: Label
-var _slot_labels: Array[Label] = []
+var _slot_buttons: Array[Button] = []
 var _mission_label: Label
 var _score_label: Label
 var _compass_label: Label
+var _fps_label: Label
 var _notice_label: Label
 var _interact_label: Label
 var _hitmarker_label: Label
@@ -23,6 +26,8 @@ var _crosshair_dot: ColorRect
 var _final_stats_label: Label
 var _char_select_start: OptionButton
 var _char_select_pause: OptionButton
+var _gfx_select_start: OptionButton
+var _gfx_select_pause: OptionButton
 
 var _notice_timer: float = 0.0
 var _hitmarker_timer: float = 0.0
@@ -88,6 +93,12 @@ func _build_ui() -> void:
 	_compass_label.add_theme_font_size_override("font_size", 15)
 	_compass_label.add_theme_color_override("font_color", Color(0.92, 0.96, 1.0))
 	tc_box.add_child(_compass_label)
+
+	_fps_label = Label.new()
+	_fps_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_fps_label.add_theme_font_size_override("font_size", 12)
+	_fps_label.add_theme_color_override("font_color", Color(0.45, 0.92, 0.62))
+	tc_box.add_child(_fps_label)
 
 	_notice_label = Label.new()
 	_notice_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -224,23 +235,30 @@ func _build_ui() -> void:
 	slots_row.alignment = BoxContainer.ALIGNMENT_END
 	br_box.add_child(slots_row)
 	for i in range(6):
-		var sl := Label.new()
-		sl.text = "[%d]" % (i + 1)
-		sl.add_theme_font_size_override("font_size", 12)
-		sl.custom_minimum_size = Vector2(36, 0)
-		sl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		slots_row.add_child(sl)
-		_slot_labels.append(sl)
+		var sb := Button.new()
+		sb.text = "[%d]" % (i + 1)
+		sb.focus_mode = Control.FOCUS_NONE
+		sb.add_theme_font_size_override("font_size", 12)
+		sb.custom_minimum_size = Vector2(40, 26)
+		var slot_idx := i
+		sb.pressed.connect(func(): GameState.select_weapon(slot_idx))
+		slots_row.add_child(sb)
+		_slot_buttons.append(sb)
+
+	# --- MOBILE MULTI-TOUCH OVERLAY ---
+	_touch_controls = Control.new()
+	_touch_controls.set_script(TOUCH_CONTROLS_SCRIPT)
+	_hud_root.add_child(_touch_controls)
 
 	# --- START SCREEN OVERLAY ---
-	_start_panel = _build_center_modal(Vector2(500, 410))
+	_start_panel = _build_center_modal(Vector2(500, 450))
 	add_child(_start_panel)
 	var sv := _start_panel.get_node("InnerVBox") as VBoxContainer
 
 	var title := Label.new()
 	title.text = "HORIZON DISTRICT 3D"
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.add_theme_font_size_override("font_size", 28)
+	title.add_theme_font_size_override("font_size", 26)
 	title.add_theme_color_override("font_color", Color(0.42, 0.80, 1.0))
 	sv.add_child(title)
 
@@ -248,15 +266,16 @@ func _build_ui() -> void:
 	sub.text = "Explore the open world, collect weapons, talk to Commander Vance, and liberate all 3 Raider Outposts."
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	sub.add_theme_font_size_override("font_size", 14)
+	sub.add_theme_font_size_override("font_size", 13)
 	sv.add_child(sub)
 
 	var char_lbl := Label.new()
-	char_lbl.text = "Select Character Avatar (Visible in 3rd-Person [V]):"
+	char_lbl.text = "Character Avatar (3rd-Person View):"
 	char_lbl.add_theme_font_size_override("font_size", 13)
 	sv.add_child(char_lbl)
 
 	_char_select_start = OptionButton.new()
+	_char_select_start.custom_minimum_size = Vector2(0, 38)
 	for opt in GameState.CHARACTER_OPTIONS:
 		_char_select_start.add_item(opt["name"])
 	_char_select_start.selected = GameState.selected_character_index
@@ -267,8 +286,25 @@ func _build_ui() -> void:
 	)
 	sv.add_child(_char_select_start)
 
+	var gfx_lbl := Label.new()
+	gfx_lbl.text = "Graphics Optimization:"
+	gfx_lbl.add_theme_font_size_override("font_size", 13)
+	sv.add_child(gfx_lbl)
+
+	_gfx_select_start = OptionButton.new()
+	_gfx_select_start.custom_minimum_size = Vector2(0, 38)
+	for mname in AutoGraphics.MODE_NAMES:
+		_gfx_select_start.add_item(mname)
+	_gfx_select_start.selected = int(AutoGraphics.mode)
+	_gfx_select_start.item_selected.connect(func(idx: int):
+		AutoGraphics.set_mode(idx)
+		if _gfx_select_pause:
+			_gfx_select_pause.selected = idx
+	)
+	sv.add_child(_gfx_select_start)
+
 	var ctrls := Label.new()
-	ctrls.text = "WASD: Move | Shift: Sprint | Space: Jump | C/Ctrl: Crouch\nLMB: Fire | RMB: Aim | R: Reload | 1-6 / Wheel: Weapons\nV: Toggle 1st/3rd Person | E: Talk | Esc: Pause"
+	ctrls.text = "Mobile: Left Thumbstick Move | Drag Right Look | Tap Action Buttons\nDesktop: WASD + Shift + Space + Mouse + [1-6] + [V] + [E]"
 	ctrls.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	ctrls.add_theme_font_size_override("font_size", 12)
 	ctrls.add_theme_color_override("font_color", Color(0.75, 0.82, 0.90))
@@ -276,12 +312,12 @@ func _build_ui() -> void:
 
 	var play_btn := Button.new()
 	play_btn.text = "DEPLOY INTO HORIZON DISTRICT"
-	play_btn.custom_minimum_size = Vector2(0, 44)
+	play_btn.custom_minimum_size = Vector2(0, 48)
 	play_btn.pressed.connect(_on_start_pressed)
 	sv.add_child(play_btn)
 
 	# --- PAUSE OVERLAY ---
-	_pause_panel = _build_center_modal(Vector2(440, 380))
+	_pause_panel = _build_center_modal(Vector2(450, 465))
 	_pause_panel.visible = false
 	add_child(_pause_panel)
 	var pv := _pause_panel.get_node("InnerVBox") as VBoxContainer
@@ -289,7 +325,7 @@ func _build_ui() -> void:
 	var ptitle := Label.new()
 	ptitle.text = "PAUSED"
 	ptitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	ptitle.add_theme_font_size_override("font_size", 24)
+	ptitle.add_theme_font_size_override("font_size", 22)
 	pv.add_child(ptitle)
 
 	var pchar_lbl := Label.new()
@@ -297,6 +333,7 @@ func _build_ui() -> void:
 	pv.add_child(pchar_lbl)
 
 	_char_select_pause = OptionButton.new()
+	_char_select_pause.custom_minimum_size = Vector2(0, 36)
 	for opt in GameState.CHARACTER_OPTIONS:
 		_char_select_pause.add_item(opt["name"])
 	_char_select_pause.selected = GameState.selected_character_index
@@ -307,8 +344,32 @@ func _build_ui() -> void:
 	)
 	pv.add_child(_char_select_pause)
 
+	var pgfx_lbl := Label.new()
+	pgfx_lbl.text = "Graphics Quality:"
+	pv.add_child(pgfx_lbl)
+
+	_gfx_select_pause = OptionButton.new()
+	_gfx_select_pause.custom_minimum_size = Vector2(0, 36)
+	for mname in AutoGraphics.MODE_NAMES:
+		_gfx_select_pause.add_item(mname)
+	_gfx_select_pause.selected = int(AutoGraphics.mode)
+	_gfx_select_pause.item_selected.connect(func(idx: int):
+		AutoGraphics.set_mode(idx)
+		if _gfx_select_start:
+			_gfx_select_start.selected = idx
+	)
+	pv.add_child(_gfx_select_pause)
+
+	var touch_chk := CheckButton.new()
+	touch_chk.text = "On-Screen Touch Controls"
+	touch_chk.button_pressed = GameState.touch_controls_enabled
+	touch_chk.toggled.connect(func(on: bool):
+		GameState.touch_controls_enabled = on
+	)
+	pv.add_child(touch_chk)
+
 	var sens_lbl := Label.new()
-	sens_lbl.text = "Mouse Sensitivity"
+	sens_lbl.text = "Look Sensitivity"
 	pv.add_child(sens_lbl)
 	var sens_slider := HSlider.new()
 	sens_slider.min_value = 0.0008
@@ -320,13 +381,13 @@ func _build_ui() -> void:
 
 	var resume_btn := Button.new()
 	resume_btn.text = "Resume Game"
-	resume_btn.custom_minimum_size = Vector2(0, 38)
+	resume_btn.custom_minimum_size = Vector2(0, 42)
 	resume_btn.pressed.connect(_toggle_pause)
 	pv.add_child(resume_btn)
 
 	var restart_btn := Button.new()
 	restart_btn.text = "Restart World"
-	restart_btn.custom_minimum_size = Vector2(0, 38)
+	restart_btn.custom_minimum_size = Vector2(0, 42)
 	restart_btn.pressed.connect(_on_restart_pressed)
 	pv.add_child(restart_btn)
 
@@ -406,18 +467,30 @@ func _show_start_screen() -> void:
 	_hud_root.visible = false
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
+		if GameState.is_game_started and not GameState.is_game_over:
+			_toggle_pause()
+
+func toggle_pause_from_ui() -> void:
+	if GameState.is_game_started and not GameState.is_game_over:
+		_toggle_pause()
+
 func _on_start_pressed() -> void:
 	GameState.is_game_started = true
 	GameState.is_paused = false
 	_start_panel.visible = false
 	_hud_root.visible = true
-	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
-	GameState.push_notice("Explore Horizon District! Press [V] to see your character in 3rd-person.", Color(0.45, 0.88, 1.0))
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if GameState.touch_controls_enabled else Input.MOUSE_MODE_CAPTURED
+	GameState.push_notice("Explore Horizon District! Tap/Press VIEW [V] for 3rd-person.", Color(0.45, 0.88, 1.0))
 
 func _toggle_pause() -> void:
 	GameState.is_paused = not GameState.is_paused
 	_pause_panel.visible = GameState.is_paused
-	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if GameState.is_paused else Input.MOUSE_MODE_CAPTURED
+	if GameState.is_paused or GameState.touch_controls_enabled:
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	else:
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 func _on_restart_pressed() -> void:
 	GameState.is_paused = false
@@ -434,6 +507,9 @@ func _process(delta: float) -> void:
 		if _hitmarker_timer <= 0.0:
 			_hitmarker_label.visible = false
 
+	if _fps_label and GameState.is_game_started:
+		_fps_label.text = AutoGraphics.get_status_text()
+
 	if GameState.is_game_started and is_instance_valid(GameState.player_node):
 		var p := GameState.player_node
 		var deg := posmod(rad_to_deg(-p.rotation.y), 360.0)
@@ -442,7 +518,7 @@ func _process(delta: float) -> void:
 		var hrs := int(GameState.time_of_day * 24.0) % 24
 		var mins := int(fmod(GameState.time_of_day * 24.0, 1.0) * 60.0)
 		_compass_label.text = "Facing: %s (%d°)  |  %02d:%02d  |  %s" % [
-			dir_name, int(deg), hrs, mins, ("3rd Person [V]" if GameState.is_third_person else "1st Person [V]")
+			dir_name, int(deg), hrs, mins, ("3rd Person" if GameState.is_third_person else "1st Person")
 		]
 		if p.has_method("get_nearest_interact_prompt"):
 			_interact_label.text = p.get_nearest_interact_prompt()
@@ -476,15 +552,16 @@ func _on_ammo_changed() -> void:
 	_refresh_slots()
 
 func _refresh_slots() -> void:
-	for i in range(mini(_slot_labels.size(), GameState.weapons.size())):
-		var sl := _slot_labels[i]
+	for i in range(mini(_slot_buttons.size(), GameState.weapons.size())):
+		var sb := _slot_buttons[i]
 		var w := GameState.weapons[i]
+		sb.disabled = not w["unlocked"]
 		if not w["unlocked"]:
-			sl.modulate = Color(0.45, 0.48, 0.52, 0.45)
+			sb.modulate = Color(0.45, 0.48, 0.52, 0.45)
 		elif i == GameState.current_weapon_slot:
-			sl.modulate = Color(1.0, 0.85, 0.25, 1.0)
+			sb.modulate = Color(1.0, 0.85, 0.25, 1.0)
 		else:
-			sl.modulate = Color(0.85, 0.90, 0.98, 0.85)
+			sb.modulate = Color(0.85, 0.90, 0.98, 0.85)
 
 func _on_score_changed(sc: int, k: int) -> void:
 	_score_label.text = "Score: %d   |   Eliminations: %d" % [sc, k]

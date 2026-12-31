@@ -38,12 +38,12 @@ func _apply_lighting(t: float) -> void:
 		var col := night_col.lerp(noon_col, day_factor).lerp(sunset_col, sunset_band * 0.75)
 		sun_light.light_color = col
 		if elevation > -0.05:
-			sun_light.light_energy = lerpf(0.15, 1.35, clampf(elevation / 0.6, 0.0, 1.0))
+			sun_light.light_energy = lerpf(0.16, 0.92, clampf(elevation / 0.6, 0.0, 1.0))
 			sun_light.shadow_enabled = AutoGraphics.shadows_allowed()
 		else:
 			# Moonlit night directional fill
 			sun_light.rotation.x = angle_rad - PI * 0.25
-			sun_light.light_energy = 0.22
+			sun_light.light_energy = 0.20
 			sun_light.shadow_enabled = false
 
 	if world_env and world_env.environment:
@@ -51,8 +51,8 @@ func _apply_lighting(t: float) -> void:
 		var day_k := clampf((elevation + 0.1) / 0.5, 0.0, 1.0)
 		var sunset_k := clampf(1.0 - absf(elevation) * 4.0, 0.0, 1.0)
 
-		env.ambient_light_energy = lerpf(0.28, 0.62, day_k)
-		env.ambient_light_color = Color(0.22, 0.28, 0.45).lerp(Color(0.86, 0.91, 0.98), day_k)
+		env.ambient_light_energy = lerpf(0.18, 0.34, day_k)
+		env.ambient_light_color = Color(0.20, 0.26, 0.42).lerp(Color(0.80, 0.87, 0.96), day_k)
 
 		if env.sky and env.sky.sky_material is ProceduralSkyMaterial:
 			var sky_mat := env.sky.sky_material as ProceduralSkyMaterial

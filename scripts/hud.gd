@@ -57,54 +57,72 @@ func _build_ui() -> void:
 	add_child(_hud_root)
 
 	# --- TOP LEFT: Missions & Score ---
-	var tl_panel := _make_panel(Vector2(16, 16), Vector2(285, 175))
+	var tl_panel := _make_panel(Vector2(16, 16), Vector2(256, 154))
 	_hud_root.add_child(tl_panel)
 	var tl_box := VBoxContainer.new()
 	tl_box.set_anchors_preset(Control.PRESET_FULL_RECT)
 	tl_box.offset_left = 12
 	tl_box.offset_right = -12
-	tl_box.offset_top = 10
-	tl_box.offset_bottom = -10
+	tl_box.offset_top = 8
+	tl_box.offset_bottom = -8
 	tl_panel.add_child(tl_box)
 
 	_score_label = Label.new()
-	_score_label.add_theme_font_size_override("font_size", 16)
+	_score_label.add_theme_font_size_override("font_size", 15)
 	_score_label.add_theme_color_override("font_color", Color(1.0, 0.86, 0.35))
 	tl_box.add_child(_score_label)
 
 	_mission_label = Label.new()
-	_mission_label.add_theme_font_size_override("font_size", 13)
+	_mission_label.add_theme_font_size_override("font_size", 12)
 	_mission_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	tl_box.add_child(_mission_label)
 
-	# --- TOP CENTER: Compass + Time + Notices ---
+	# --- TOP CENTER: Compass + FPS Pill + Notices ---
+	var tc_panel := _make_panel(Vector2.ZERO, Vector2(360, 50))
+	tc_panel.anchor_left = 0.5
+	tc_panel.anchor_right = 0.5
+	tc_panel.offset_left = -180
+	tc_panel.offset_right = 180
+	tc_panel.offset_top = 12
+	tc_panel.offset_bottom = 62
+	tc_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_hud_root.add_child(tc_panel)
+
 	var tc_box := VBoxContainer.new()
-	tc_box.anchor_left = 0.5
-	tc_box.anchor_right = 0.5
-	tc_box.offset_left = -220
-	tc_box.offset_right = 220
-	tc_box.offset_top = 14
-	tc_box.offset_bottom = 130
+	tc_box.set_anchors_preset(Control.PRESET_FULL_RECT)
+	tc_box.offset_left = 10
+	tc_box.offset_right = -10
+	tc_box.offset_top = 5
+	tc_box.offset_bottom = -5
 	tc_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_hud_root.add_child(tc_box)
+	tc_panel.add_child(tc_box)
 
 	_compass_label = Label.new()
 	_compass_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_compass_label.add_theme_font_size_override("font_size", 15)
-	_compass_label.add_theme_color_override("font_color", Color(0.92, 0.96, 1.0))
+	_compass_label.add_theme_font_size_override("font_size", 13)
+	_compass_label.add_theme_color_override("font_color", Color(0.95, 0.98, 1.0))
 	tc_box.add_child(_compass_label)
 
 	_fps_label = Label.new()
 	_fps_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_fps_label.add_theme_font_size_override("font_size", 12)
-	_fps_label.add_theme_color_override("font_color", Color(0.45, 0.92, 0.62))
+	_fps_label.add_theme_font_size_override("font_size", 11)
+	_fps_label.add_theme_color_override("font_color", Color(0.45, 0.95, 0.65))
 	tc_box.add_child(_fps_label)
 
 	_notice_label = Label.new()
+	_notice_label.anchor_left = 0.5
+	_notice_label.anchor_right = 0.5
+	_notice_label.offset_left = -240
+	_notice_label.offset_right = 240
+	_notice_label.offset_top = 68
+	_notice_label.offset_bottom = 112
 	_notice_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_notice_label.add_theme_font_size_override("font_size", 16)
+	_notice_label.add_theme_font_size_override("font_size", 15)
+	_notice_label.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.85))
+	_notice_label.add_theme_constant_override("outline_size", 3)
 	_notice_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	tc_box.add_child(_notice_label)
+	_notice_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_hud_root.add_child(_notice_label)
 
 	# --- TOP RIGHT: Circular Minimap ---
 	var minimap := Control.new()
@@ -602,6 +620,8 @@ func _run_autotest_if_requested() -> void:
 		" npcs=", GameState.active_npcs.size(),
 		" pickups=", GameState.active_pickups.size())
 	_on_start_pressed()
+	_touch_controls._layout_controls()
+	print("AUTOTEST_TOUCH pause_pos=", _touch_controls._btn_pause.position, " fire_pos=", _touch_controls._btn_fire.position)
 	GameState.select_character(4)
 	GameState.select_weapon(3)
 	var p := GameState.player_node

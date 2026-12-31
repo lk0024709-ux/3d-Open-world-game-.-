@@ -1,13 +1,13 @@
 extends Control
 
-const JOY_RADIUS := 68.0
-const KNOB_RADIUS := 28.0
+const JOY_RADIUS := 64.0
+const KNOB_RADIUS := 26.0
 
 var _move_touch_id: int = -1
 var _look_touch_id: int = -1
-var _joy_center := Vector2(145.0, 560.0)
-var _joy_default_center := Vector2(145.0, 560.0)
-var _joy_knob_pos := Vector2(145.0, 560.0)
+var _joy_center := Vector2(124.0, 520.0)
+var _joy_default_center := Vector2(124.0, 520.0)
+var _joy_knob_pos := Vector2(124.0, 520.0)
 
 var _btn_fire: Button
 var _btn_aim: Button
@@ -24,10 +24,11 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_build_buttons()
 	resized.connect(_layout_controls)
-	_layout_controls()
+	visibility_changed.connect(_layout_controls)
+	call_deferred("_layout_controls")
 
 func _build_buttons() -> void:
-	_btn_fire = _make_round_btn("FIRE", Color(0.88, 0.22, 0.22, 0.78), 88)
+	_btn_fire = _make_round_btn("FIRE", Color(0.88, 0.22, 0.22, 0.82), 82)
 	_btn_fire.button_down.connect(func():
 		GameState.touch_fire_held = true
 		if is_instance_valid(GameState.player_node):
@@ -36,32 +37,32 @@ func _build_buttons() -> void:
 	_btn_fire.button_up.connect(func(): GameState.touch_fire_held = false)
 	add_child(_btn_fire)
 
-	_btn_aim = _make_round_btn("AIM", Color(0.20, 0.48, 0.85, 0.72), 62)
+	_btn_aim = _make_round_btn("AIM", Color(0.20, 0.48, 0.85, 0.76), 58)
 	_btn_aim.toggle_mode = true
 	_btn_aim.toggled.connect(func(on: bool): GameState.touch_aim_held = on)
 	add_child(_btn_aim)
 
-	_btn_jump = _make_round_btn("JUMP", Color(0.22, 0.65, 0.44, 0.72), 62)
+	_btn_jump = _make_round_btn("JUMP", Color(0.22, 0.65, 0.44, 0.76), 58)
 	_btn_jump.pressed.connect(func(): GameState.touch_jump_queued = true)
 	add_child(_btn_jump)
 
-	_btn_reload = _make_round_btn("RLD", Color(0.75, 0.54, 0.18, 0.72), 54)
+	_btn_reload = _make_round_btn("RLD", Color(0.75, 0.54, 0.18, 0.76), 50)
 	_btn_reload.pressed.connect(func():
 		if is_instance_valid(GameState.player_node):
 			GameState.player_node.trigger_reload()
 	)
 	add_child(_btn_reload)
 
-	_btn_crouch = _make_round_btn("CRCH", Color(0.32, 0.38, 0.48, 0.72), 54)
+	_btn_crouch = _make_round_btn("CRCH", Color(0.32, 0.38, 0.48, 0.76), 50)
 	_btn_crouch.toggle_mode = true
 	_btn_crouch.toggled.connect(func(on: bool): GameState.touch_crouch = on)
 	add_child(_btn_crouch)
 
-	_btn_next_gun = _make_round_btn("GUN ↻", Color(0.28, 0.34, 0.44, 0.75), 58)
+	_btn_next_gun = _make_round_btn("GUN ↻", Color(0.28, 0.34, 0.44, 0.78), 54)
 	_btn_next_gun.pressed.connect(func(): GameState.cycle_weapon(1))
 	add_child(_btn_next_gun)
 
-	_btn_cam = _make_pill_btn("VIEW [1P/3P]", Vector2(118, 36))
+	_btn_cam = _make_pill_btn("VIEW [1P/3P]", Vector2(114, 36))
 	_btn_cam.pressed.connect(func():
 		if is_instance_valid(GameState.player_node):
 			GameState.player_node.trigger_toggle_camera()
@@ -90,14 +91,14 @@ func _make_round_btn(txt: String, col: Color, sz: int) -> Button:
 	b.custom_minimum_size = Vector2(sz, sz)
 	b.size = Vector2(sz, sz)
 	b.focus_mode = Control.FOCUS_NONE
-	b.add_theme_font_size_override("font_size", 14)
+	b.add_theme_font_size_override("font_size", 13)
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = col
 	sb.border_width_left = 2
 	sb.border_width_top = 2
 	sb.border_width_right = 2
 	sb.border_width_bottom = 2
-	sb.border_color = Color(1, 1, 1, 0.45)
+	sb.border_color = Color(1, 1, 1, 0.50)
 	sb.corner_radius_top_left = sz / 2
 	sb.corner_radius_top_right = sz / 2
 	sb.corner_radius_bottom_left = sz / 2
@@ -112,17 +113,17 @@ func _make_round_btn(txt: String, col: Color, sz: int) -> Button:
 func _make_pill_btn(txt: String, sz: Vector2) -> Button:
 	var b := Button.new()
 	b.text = txt
-	b.custom_minimum_size = sz
+	b.custom_minimum_size = Vector2(sz.x, sz.y)
 	b.size = sz
 	b.focus_mode = Control.FOCUS_NONE
-	b.add_theme_font_size_override("font_size", 13)
+	b.add_theme_font_size_override("font_size", 12)
 	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.10, 0.14, 0.22, 0.78)
+	sb.bg_color = Color(0.08, 0.12, 0.19, 0.84)
 	sb.border_width_left = 1
 	sb.border_width_top = 1
 	sb.border_width_right = 1
 	sb.border_width_bottom = 1
-	sb.border_color = Color(0.45, 0.70, 0.95, 0.55)
+	sb.border_color = Color(0.45, 0.70, 0.95, 0.65)
 	sb.corner_radius_top_left = 10
 	sb.corner_radius_top_right = 10
 	sb.corner_radius_bottom_left = 10
@@ -131,31 +132,50 @@ func _make_pill_btn(txt: String, sz: Vector2) -> Button:
 	b.add_theme_stylebox_override("hover", sb)
 	return b
 
+func _place_anchored(ctrl: Control, ax: float, ay: float, ox: float, oy: float, sz: Vector2) -> void:
+	ctrl.anchor_left = ax
+	ctrl.anchor_right = ax
+	ctrl.anchor_top = ay
+	ctrl.anchor_bottom = ay
+	ctrl.offset_left = ox
+	ctrl.offset_top = oy
+	ctrl.offset_right = ox + sz.x
+	ctrl.offset_bottom = oy + sz.y
+
 func _layout_controls() -> void:
-	var w := size.x
-	var h := size.y
+	var vp_rect := get_viewport_rect().size
+	var w := size.x if size.x >= 100.0 else vp_rect.x
+	var h := size.y if size.y >= 100.0 else vp_rect.y
 	if w < 100.0 or h < 100.0:
 		return
 
-	_joy_default_center = Vector2(132.0, h - 182.0)
+	_joy_default_center = Vector2(118.0, h - 188.0)
 	if _move_touch_id == -1:
 		_joy_center = _joy_default_center
 		_joy_knob_pos = _joy_center
 
-	_btn_fire.position = Vector2(w - 118.0, h - 224.0)
-	_btn_aim.position = Vector2(w - 196.0, h - 208.0)
-	_btn_jump.position = Vector2(w - 108.0, h - 300.0)
-	_btn_reload.position = Vector2(w - 182.0, h - 278.0)
-	_btn_crouch.position = Vector2(w - 252.0, h - 204.0)
-	_btn_next_gun.position = Vector2(w - 252.0, h - 274.0)
+	# Bottom-right action cluster (anchored to bottom-right so it never stacks at 0,0)
+	_place_anchored(_btn_fire, 1.0, 1.0, -104.0, -206.0, Vector2(82, 82))
+	_place_anchored(_btn_aim, 1.0, 1.0, -176.0, -186.0, Vector2(58, 58))
+	_place_anchored(_btn_jump, 1.0, 1.0, -96.0, -276.0, Vector2(58, 58))
+	_place_anchored(_btn_reload, 1.0, 1.0, -166.0, -254.0, Vector2(50, 50))
+	_place_anchored(_btn_crouch, 1.0, 1.0, -238.0, -182.0, Vector2(50, 50))
+	_place_anchored(_btn_next_gun, 1.0, 1.0, -238.0, -252.0, Vector2(54, 54))
 
-	_btn_pause.position = Vector2(314.0, 16.0)
-	_btn_cam.position = Vector2(314.0, 58.0)
-	_btn_interact.position = Vector2(w * 0.5 - 70.0, h * 0.5 + 72.0)
+	# Top-left utility pills placed cleanly to the RIGHT of the objectives panel (278px)
+	_place_anchored(_btn_pause, 0.0, 0.0, 282.0, 16.0, Vector2(96, 36))
+	_place_anchored(_btn_cam, 0.0, 0.0, 282.0, 58.0, Vector2(114, 36))
+
+	# Center interact prompt
+	_place_anchored(_btn_interact, 0.5, 0.5, -70.0, 68.0, Vector2(140, 44))
 	queue_redraw()
 
 func _process(_delta: float) -> void:
-	visible = GameState.touch_controls_enabled and GameState.is_game_started and not GameState.is_paused and not GameState.is_game_over
+	var should_show := GameState.touch_controls_enabled and GameState.is_game_started and not GameState.is_paused and not GameState.is_game_over
+	if visible != should_show:
+		visible = should_show
+		if visible:
+			_layout_controls()
 	if not visible:
 		if _move_touch_id != -1 or _look_touch_id != -1 or GameState.touch_fire_held:
 			_reset_touch_state()
@@ -178,19 +198,21 @@ func _input(event: InputEvent) -> void:
 	if not visible:
 		return
 
+	var w := size.x if size.x >= 100.0 else get_viewport_rect().size.x
+	var h := size.y if size.y >= 100.0 else get_viewport_rect().size.y
+
 	if event is InputEventScreenTouch:
 		var ev := event as InputEventScreenTouch
 		if ev.pressed:
-			# Ignore touches directly over any visible button
 			if _is_point_on_any_button(ev.position):
 				return
-			if ev.position.x < size.x * 0.44 and ev.position.y > size.y * 0.30 and _move_touch_id == -1:
+			if ev.position.x < w * 0.44 and ev.position.y > h * 0.28 and _move_touch_id == -1:
 				_move_touch_id = ev.index
 				_joy_center = ev.position
 				_joy_knob_pos = ev.position
 				_update_joystick(ev.position)
 				queue_redraw()
-			elif ev.position.x >= size.x * 0.42 and _look_touch_id == -1:
+			elif ev.position.x >= w * 0.40 and _look_touch_id == -1:
 				_look_touch_id = ev.index
 		else:
 			if ev.index == _move_touch_id:
@@ -230,7 +252,6 @@ func _update_joystick(pos: Vector2) -> void:
 func _draw() -> void:
 	if not visible:
 		return
-	# Virtual Thumbstick ring + knob
-	draw_circle(_joy_center, JOY_RADIUS, Color(0.08, 0.12, 0.18, 0.42))
-	draw_arc(_joy_center, JOY_RADIUS, 0.0, TAU, 36, Color(0.45, 0.78, 1.0, 0.65), 2.5)
-	draw_circle(_joy_knob_pos, KNOB_RADIUS, Color(0.75, 0.90, 1.0, 0.75) if _move_touch_id != -1 else Color(0.65, 0.78, 0.92, 0.50))
+	draw_circle(_joy_center, JOY_RADIUS, Color(0.06, 0.10, 0.16, 0.48))
+	draw_arc(_joy_center, JOY_RADIUS, 0.0, TAU, 36, Color(0.45, 0.78, 1.0, 0.72), 2.5)
+	draw_circle(_joy_knob_pos, KNOB_RADIUS, Color(0.75, 0.90, 1.0, 0.82) if _move_touch_id != -1 else Color(0.65, 0.78, 0.92, 0.58))

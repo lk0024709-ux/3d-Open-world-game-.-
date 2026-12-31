@@ -33,8 +33,8 @@ var _muzzle_flash_timer: float = 0.0
 var _crouching: bool = false
 var _was_in_air: bool = false
 
-var _weapon_base_pos := Vector3(0.26, -0.24, -0.46)
-var _weapon_ads_pos := Vector3(0.0, -0.17, -0.34)
+var _weapon_base_pos := Vector3(0.22, -0.18, -0.38)
+var _weapon_ads_pos := Vector3(0.0, -0.13, -0.30)
 
 func _ready() -> void:
 	add_to_group("player")

@@ -92,33 +92,46 @@ func _build_terrain() -> void:
 
 func _add_tri(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3) -> void:
 	var avg_y := (a.y + b.y + c.y) / 3.0
+	var cx := (a.x + b.x + c.x) / 3.0
+	var cz := (a.z + b.z + c.z) / 3.0
 	var max_d := maxf(maxf(absf(a.x), absf(a.z)), maxf(absf(c.x), absf(c.z)))
-	var col := Color(0.24, 0.50, 0.22) # Town grass
+	var shade := 0.92 + 0.10 * sin(cx * 0.22) * cos(cz * 0.22)
+	var col := Color(0.19 * shade, 0.38 * shade, 0.16 * shade) # Natural town grass
 	if avg_y > 8.5:
-		col = Color(0.42, 0.41, 0.39) # Rocky ridge
+		col = Color(0.35 * shade, 0.34 * shade, 0.32 * shade) # Rocky ridge
 	elif avg_y > 2.2:
-		col = Color(0.29, 0.46, 0.20) # Hill meadow
+		col = Color(0.23 * shade, 0.37 * shade, 0.16 * shade) # Hill meadow
 	elif max_d < 85.0:
-		col = Color(0.26, 0.53, 0.24)
+		col = Color(0.20 * shade, 0.40 * shade, 0.17 * shade)
 	for v in [a, b, c]:
 		st.set_color(col)
 		st.add_vertex(v)
 
 func _build_roads_and_plaza() -> void:
 	var road_mat := StandardMaterial3D.new()
-	road_mat.albedo_color = Color(0.18, 0.19, 0.21)
-	road_mat.roughness = 0.88
+	road_mat.albedo_color = Color(0.13, 0.14, 0.16)
+	road_mat.roughness = 0.94
+	road_mat.metallic_specular = 0.10
 
-	var sidewalk_mat := StandardMaterial3D.new()
-	sidewalk_mat.albedo_color = Color(0.62, 0.62, 0.60)
-	sidewalk_mat.roughness = 0.85
+	var plaza_mat := StandardMaterial3D.new()
+	plaza_mat.albedo_color = Color(0.33, 0.35, 0.38)
+	plaza_mat.roughness = 0.92
+	plaza_mat.metallic_specular = 0.12
+
+	var trim_mat := StandardMaterial3D.new()
+	trim_mat.albedo_color = Color(0.22, 0.24, 0.27)
+	trim_mat.roughness = 0.90
+	trim_mat.metallic_specular = 0.12
 
 	var stripe_mat := StandardMaterial3D.new()
-	stripe_mat.albedo_color = Color(0.92, 0.80, 0.26)
-	stripe_mat.roughness = 0.7
+	stripe_mat.albedo_color = Color(0.86, 0.72, 0.22)
+	stripe_mat.roughness = 0.80
+	stripe_mat.metallic_specular = 0.15
 
-	# Central Plaza
-	_add_flat_slab("CentralPlaza", Vector3(0, 0.025, 0), Vector3(28, 0.05, 28), sidewalk_mat)
+	# Central Plaza with stone border & inner courtyard ring
+	_add_flat_slab("CentralPlazaTrim", Vector3(0, 0.020, 0), Vector3(30, 0.04, 30), trim_mat)
+	_add_flat_slab("CentralPlaza", Vector3(0, 0.026, 0), Vector3(26, 0.05, 26), plaza_mat)
+	_add_flat_slab("CentralPlazaInner", Vector3(0, 0.032, 0), Vector3(11, 0.055, 11), trim_mat)
 
 	# Main N-S and E-W Avenues (180m long)
 	_add_flat_slab("Avenue_NS", Vector3(0, 0.015, 0), Vector3(11.0, 0.03, 180.0), road_mat)

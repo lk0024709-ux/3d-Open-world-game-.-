@@ -74,6 +74,8 @@ func _ready() -> void:
 			_visual_root.add_child(inst)
 			GameState.calibrate_realistic_materials(inst, false)
 			_anim_player = _find_anim_player(inst)
+			if _anim_player:
+				GameState.attach_mixamo_animations(_anim_player)
 			_skel = _find_skeleton(inst)
 			if model_path.contains("Female_"):
 				_anim_prefix = "Female_"
@@ -194,7 +196,7 @@ func _create_quest_marker() -> void:
 func _play_anim(short_name: String, spd: float = 1.0, force: bool = false) -> void:
 	if not _anim_player:
 		return
-	var full := _anim_prefix + short_name
+	var full := "mixamo/" + short_name if _anim_player.has_animation("mixamo/" + short_name) else (_anim_prefix + short_name)
 	if not _anim_player.has_animation(full):
 		return
 	_anim_player.speed_scale = spd
@@ -202,14 +204,17 @@ func _play_anim(short_name: String, spd: float = 1.0, force: bool = false) -> vo
 		return
 	_current_anim = full
 	var anim := _anim_player.get_animation(full)
-	if anim and short_name in ["Idle", "Walk", "Run", "Clapping", "Standing"]:
-		anim.loop_mode = Animation.LOOP_LINEAR
-	elif anim:
-		anim.loop_mode = Animation.LOOP_NONE
-	_anim_player.play(full, 0.20)
+	if anim and not full.begins_with("mixamo/"):
+		if short_name in ["Idle", "Walk", "Run", "Clapping", "Standing"]:
+			anim.loop_mode = Animation.LOOP_LINEAR
+		else:
+			anim.loop_mode = Animation.LOOP_NONE
+	_anim_player.play(full, 0.18)
 
 func _on_skeleton_updated() -> void:
 	if not is_instance_valid(_skel) or _dead or not is_hostile:
+		return
+	if _current_anim.begins_with("mixamo/"):
 		return
 	if _aim_blend <= 0.05:
 		return
@@ -313,13 +318,13 @@ func _process_hostile(delta: float) -> void:
 				dir = dir.normalized()
 				velocity.x = dir.x * chase_speed
 				velocity.z = dir.z * chase_speed
-				_play_anim("Run", 1.05)
+				_play_anim("RifleRun" if _anim_player and _anim_player.has_animation("mixamo/RifleRun") else "Run", 1.05)
 		else:
 			var right := global_transform.basis.x
 			var strafe_dir := right * sin(Time.get_ticks_msec() * 0.002 + float(get_instance_id() % 10))
 			velocity.x = strafe_dir.x * 2.1
 			velocity.z = strafe_dir.z * 2.1
-			_play_anim("Walk", 0.85)
+			_play_anim("StrafeLeft" if _anim_player and _anim_player.has_animation("mixamo/StrafeLeft") else "Walk", 0.85)
 
 		if has_los and dist_to_player <= attack_range and _fire_cooldown <= 0.0:
 			_fire_at_player(p)
@@ -331,7 +336,7 @@ func _process_hostile(delta: float) -> void:
 		if flat_dist < 1.2:
 			velocity.x = 0.0
 			velocity.z = 0.0
-			_play_anim("Idle", 1.0)
+			_play_anim("RifleIdle" if _anim_player and _anim_player.has_animation("mixamo/RifleIdle") else "Idle", 1.0)
 			_wait_timer -= delta
 			if _wait_timer <= 0.0:
 				_pick_new_patrol_point()
@@ -409,6 +414,7 @@ func take_damage(amount: float) -> void:
 	if hp <= 0.0:
 		_die()
 	else:
+		_play_anim("Hit", 1.15, true)
 		GameState.emit_signal("hitmarker_triggered", false)
 		AudioSynth.play_sfx("hitmarker", -6.0)
 

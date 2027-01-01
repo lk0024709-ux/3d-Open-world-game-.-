@@ -203,6 +203,8 @@ func _load_character_mesh(model_path: String) -> void:
 			_body_visual.add_child(inst)
 			GameState.calibrate_realistic_materials(inst, false)
 			_body_anim = _find_anim_player(inst)
+			if _body_anim:
+				GameState.attach_mixamo_animations(_body_anim)
 			_body_skel = _find_skeleton(inst)
 			if _body_skel:
 				_cache_skeleton_bones(_body_skel)
@@ -488,15 +490,31 @@ func _physics_process(delta: float) -> void:
 	)
 	_weapon_pivot.rotation = _weapon_pivot.rotation.lerp(target_rot, delta * 16.0)
 
-	# Velocity-matched character leg locomotion (zero ice-skating!)
+	# Velocity & stance-matched Mixamo character locomotion (zero ice-skating!)
+	var has_mixamo := _body_anim != null and _body_anim.has_animation_library("mixamo")
 	if not is_on_floor():
 		_play_body_anim("Jump", 1.0)
+	elif _crouching and has_mixamo:
+		if horiz_speed > 0.4:
+			_play_body_anim("CrouchWalk", clampf(horiz_speed / 2.6, 0.75, 1.35))
+		else:
+			_play_body_anim("CrouchIdle", 1.0)
+	elif is_sprinting and has_mixamo:
+		_play_body_anim("Sprint", clampf(horiz_speed / 8.8, 0.85, 1.35))
 	elif horiz_speed > 7.2:
-		_play_body_anim("Run", clampf(horiz_speed / 7.8, 0.85, 1.35))
+		_play_body_anim("RifleRun" if (has_mixamo and w.get("arm_style", "rifle") == "rifle") else "Run", clampf(horiz_speed / 7.8, 0.85, 1.35))
 	elif horiz_speed > 0.7:
-		_play_body_anim("Walk", clampf(horiz_speed / 3.4, 0.75, 1.45))
+		if has_mixamo and absf(input_dir.x) > absf(input_dir.y) * 1.15:
+			_play_body_anim("StrafeRight" if input_dir.x > 0.0 else "StrafeLeft", clampf(horiz_speed / 3.4, 0.75, 1.4))
+		elif has_mixamo and input_dir.y > 0.35:
+			_play_body_anim("WalkBack", clampf(horiz_speed / 3.4, 0.75, 1.4))
+		else:
+			_play_body_anim("Walk", clampf(horiz_speed / 3.4, 0.75, 1.45))
 	else:
-		_play_body_anim("Idle", 1.0)
+		if has_mixamo:
+			_play_body_anim("RifleIdle" if (w.get("arm_style", "rifle") == "rifle" or is_ads) else "IdleAim", 1.0)
+		else:
+			_play_body_anim("Idle", 1.0)
 
 func _on_skeleton_updated() -> void:
 	if not is_instance_valid(_body_skel) or not GameState.is_third_person:
@@ -510,6 +528,10 @@ func _on_skeleton_updated() -> void:
 	if _b_head >= 0:
 		var q_h := sk.get_bone_pose_rotation(_b_head)
 		sk.set_bone_pose_rotation(_b_head, q_h * Quaternion(Vector3.RIGHT, clampf(-_pitch * 0.25, -0.35, 0.35)))
+
+	# Skip legacy Man_Idle arm/crouch overrides when retargeted Mixamo animation is driving full body!
+	if _current_body_anim.begins_with("mixamo/"):
+		return
 
 	# Tactical Right Shoulder & Forearm aiming stance over base AnimationPlayer (verified Palm.R forward -Z)
 	var k := _combat_stance_blend
@@ -545,7 +567,7 @@ func _on_skeleton_updated() -> void:
 func _play_body_anim(short_name: String, spd: float = 1.0) -> void:
 	if not _body_anim:
 		return
-	var full := _body_anim_prefix + short_name
+	var full := "mixamo/" + short_name if _body_anim.has_animation("mixamo/" + short_name) else (_body_anim_prefix + short_name)
 	if not _body_anim.has_animation(full):
 		return
 	_body_anim.speed_scale = spd
@@ -553,9 +575,9 @@ func _play_body_anim(short_name: String, spd: float = 1.0) -> void:
 		return
 	_current_body_anim = full
 	var anim := _body_anim.get_animation(full)
-	if anim:
+	if anim and not full.begins_with("mixamo/"):
 		anim.loop_mode = Animation.LOOP_LINEAR if short_name in ["Idle", "Walk", "Run"] else Animation.LOOP_NONE
-	_body_anim.play(full, 0.22)
+	_body_anim.play(full, 0.18)
 
 func _try_fire() -> void:
 	if _fire_timer > 0.0 or _is_reloading:

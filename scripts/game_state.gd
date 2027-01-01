@@ -367,3 +367,41 @@ static func calibrate_realistic_materials(node: Node, _is_metal_prop: bool = fal
 					mi.set_surface_override_material(s_idx, sm)
 	for child in node.get_children():
 		calibrate_realistic_materials(child, _is_metal_prop)
+
+var _mixamo_lib: AnimationLibrary = null
+const MIXAMO_LOOP_CLIPS := ["Idle", "IdleAim", "RifleIdle", "Walk", "WalkBack", "StrafeLeft", "StrafeRight", "Run", "Sprint", "RifleRun", "CrouchIdle", "CrouchWalk"]
+
+func attach_mixamo_animations(anim_player: AnimationPlayer) -> bool:
+	if not is_instance_valid(anim_player):
+		return false
+	if anim_player.has_animation_library("mixamo"):
+		return true
+	if _mixamo_lib == null:
+		var path := "res://assets/animations/mixamo_humanoid.glb"
+		if not ResourceLoader.exists(path):
+			return false
+		var ps := load(path) as PackedScene
+		if not ps:
+			return false
+		var inst := ps.instantiate()
+		var src_ap: AnimationPlayer = null
+		var stack: Array[Node] = [inst]
+		while not stack.is_empty():
+			var cur: Node = stack.pop_back()
+			if cur is AnimationPlayer:
+				src_ap = cur as AnimationPlayer
+				break
+			for c in cur.get_children():
+				stack.append(c)
+		if src_ap and src_ap.has_animation_library(""):
+			_mixamo_lib = src_ap.get_animation_library("").duplicate(true) as AnimationLibrary
+			for anim_name in _mixamo_lib.get_animation_list():
+				var anim := _mixamo_lib.get_animation(anim_name)
+				if anim:
+					anim.loop_mode = Animation.LOOP_LINEAR if String(anim_name) in MIXAMO_LOOP_CLIPS else Animation.LOOP_NONE
+		inst.free()
+	if _mixamo_lib != null:
+		anim_player.add_animation_library("mixamo", _mixamo_lib)
+		return true
+	return false
+

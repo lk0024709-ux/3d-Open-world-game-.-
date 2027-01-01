@@ -984,7 +984,7 @@ export class OpenWorld {
       { type: 'weapon', id: 'p90', model: './assets/models/guns_pack/SubmachineGun_1.glb', x: 46, z: -48, respawn: 0 },
       { type: 'weapon', id: 'shotgun', model: './assets/models/guns_pack/Shotgun_1.glb', x: -48, z: 48, respawn: 0 },
       { type: 'weapon', id: 'sniper', model: './assets/models/guns_pack/SniperRifle_1.glb', x: 84, z: -68, respawn: 0 },
-      { type: 'weapon', id: 'rifle', model: './assets/models/guns_pack/Bullpup_1.glb', x: -84, z: 68, respawn: 0 },
+      { type: 'weapon', id: 'rifle', model: './assets/models/guns_pack/AssaultRifle_1.glb', x: -84, z: 68, respawn: 0 },
       { type: 'health', id: '', model: '', x: -8, z: 12, respawn: 22 },
       { type: 'ammo', id: '', model: '', x: 9, z: 12, respawn: 20 },
       { type: 'health', id: '', model: '', x: 54, z: 0, respawn: 25 },

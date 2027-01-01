@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2027-01-01T06:22:02.178Z",
+  "generatedAt": "2027-01-01T07:04:34.836Z",
   "threeRevision": "170",
   "assets": {
     "characters_men": [
@@ -335,19 +335,6 @@
     ],
     "guns_pack": [
       {
-        "file": "AssaultRifle2_1.glb",
-        "url": "./assets/models/guns_pack/AssaultRifle2_1.glb",
-        "threeVersion": "170",
-        "bytes": 2421576,
-        "vertices": 12536,
-        "hasUv": true,
-        "hasNormal": true,
-        "materials": 3,
-        "images": 6,
-        "pbrMaps": 9,
-        "animations": []
-      },
-      {
         "file": "AssaultRifle_1.glb",
         "url": "./assets/models/guns_pack/AssaultRifle_1.glb",
         "threeVersion": "170",
@@ -358,19 +345,6 @@
         "materials": 4,
         "images": 9,
         "pbrMaps": 12,
-        "animations": []
-      },
-      {
-        "file": "Bullpup_1.glb",
-        "url": "./assets/models/guns_pack/Bullpup_1.glb",
-        "threeVersion": "170",
-        "bytes": 2729604,
-        "vertices": 18300,
-        "hasUv": true,
-        "hasNormal": true,
-        "materials": 3,
-        "images": 6,
-        "pbrMaps": 9,
         "animations": []
       },
       {
@@ -400,19 +374,6 @@
         "animations": []
       },
       {
-        "file": "Scope_1.glb",
-        "url": "./assets/models/guns_pack/Scope_1.glb",
-        "threeVersion": "170",
-        "bytes": 1053604,
-        "vertices": 2828,
-        "hasUv": true,
-        "hasNormal": true,
-        "materials": 3,
-        "images": 6,
-        "pbrMaps": 9,
-        "animations": []
-      },
-      {
         "file": "Shotgun_1.glb",
         "url": "./assets/models/guns_pack/Shotgun_1.glb",
         "threeVersion": "170",
@@ -423,32 +384,6 @@
         "materials": 4,
         "images": 9,
         "pbrMaps": 12,
-        "animations": []
-      },
-      {
-        "file": "Shotgun_SawedOff.glb",
-        "url": "./assets/models/guns_pack/Shotgun_SawedOff.glb",
-        "threeVersion": "170",
-        "bytes": 2967384,
-        "vertices": 4248,
-        "hasUv": true,
-        "hasNormal": true,
-        "materials": 5,
-        "images": 9,
-        "pbrMaps": 15,
-        "animations": []
-      },
-      {
-        "file": "Silencer_1.glb",
-        "url": "./assets/models/guns_pack/Silencer_1.glb",
-        "threeVersion": "170",
-        "bytes": 952328,
-        "vertices": 1426,
-        "hasUv": true,
-        "hasNormal": true,
-        "materials": 1,
-        "images": 3,
-        "pbrMaps": 3,
         "animations": []
       },
       {
@@ -483,8 +418,8 @@
         "file": "Building1_Large.glb",
         "url": "./assets/models/buildings/Building1_Large.glb",
         "threeVersion": "170",
-        "bytes": 9230812,
-        "vertices": 134739,
+        "bytes": 4086804,
+        "vertices": 38299,
         "hasUv": true,
         "hasNormal": true,
         "materials": 7,
@@ -496,8 +431,8 @@
         "file": "Building1_Small.glb",
         "url": "./assets/models/buildings/Building1_Small.glb",
         "threeVersion": "170",
-        "bytes": 4985896,
-        "vertices": 53943,
+        "bytes": 3288584,
+        "vertices": 22379,
         "hasUv": true,
         "hasNormal": true,
         "materials": 7,
@@ -574,8 +509,8 @@
         "file": "House1.glb",
         "url": "./assets/models/buildings/House1.glb",
         "threeVersion": "170",
-        "bytes": 7206104,
-        "vertices": 89302,
+        "bytes": 3432076,
+        "vertices": 25276,
         "hasUv": true,
         "hasNormal": true,
         "materials": 4,
@@ -587,8 +522,8 @@
         "file": "House2.glb",
         "url": "./assets/models/buildings/House2.glb",
         "threeVersion": "170",
-        "bytes": 5330912,
-        "vertices": 60531,
+        "bytes": 3453424,
+        "vertices": 25848,
         "hasUv": true,
         "hasNormal": true,
         "materials": 4,

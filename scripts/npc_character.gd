@@ -231,6 +231,9 @@ func _on_skeleton_updated() -> void:
 		var aim_l := Quaternion(Vector3(0.0, 0.0, -1.0), 0.76) * Quaternion(Vector3(0.0, 1.0, 0.0), 0.42)
 		_skel.set_bone_pose_rotation(_b_uarm_l, q_ul.slerp(q_ul * aim_l, k))
 
+var _sleep_check_timer: float = 0.0
+var _sleeping_far: bool = false
+
 func _physics_process(delta: float) -> void:
 	if GameState.is_paused or not GameState.is_game_started:
 		return
@@ -240,6 +243,36 @@ func _physics_process(delta: float) -> void:
 		if _death_timer >= 3.2:
 			queue_free()
 		return
+
+	# Sleep distant NPCs/Raiders (>95m) so off-chunk characters cost near-zero CPU/GPU/RAM!
+	var p := GameState.player_node
+	if is_instance_valid(p):
+		if _sleeping_far:
+			_sleep_check_timer -= delta
+			if _sleep_check_timer > 0.0:
+				return
+			_sleep_check_timer = 0.45
+		var dist_sq := global_position.distance_squared_to(p.global_position)
+		if dist_sq > 95.0 * 95.0 and not _alerted:
+			if not _sleeping_far:
+				_sleeping_far = true
+				_sleep_check_timer = 0.45
+				_visual_root.visible = false
+				if _anim_player:
+					_anim_player.pause()
+				if _hp_bar_bg:
+					_hp_bar_bg.visible = false
+					_hp_bar_fill.visible = false
+			return
+		elif _sleeping_far:
+			_sleeping_far = false
+			_visual_root.visible = true
+			if _anim_player:
+				_anim_player.play()
+		var show_hp := is_hostile and dist_sq <= 45.0 * 45.0
+		if _hp_bar_bg:
+			_hp_bar_bg.visible = show_hp
+			_hp_bar_fill.visible = show_hp
 
 	_recoil_kick = lerpf(_recoil_kick, 0.0, delta * 12.0)
 
@@ -257,7 +290,7 @@ func _physics_process(delta: float) -> void:
 
 	var cam := get_viewport().get_camera_3d()
 	if cam:
-		if _hp_bar_bg:
+		if _hp_bar_bg and _hp_bar_bg.visible:
 			_hp_bar_bg.look_at(cam.global_position, Vector3.UP)
 			_hp_bar_fill.look_at(cam.global_position, Vector3.UP)
 		if _marker:

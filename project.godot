@@ -113,6 +113,10 @@ aim={
 3d_physics/layer_4="NPC"
 3d_physics/layer_5="Pickup"
 
+[physics]
+
+common/max_physics_steps_per_frame=3
+
 [rendering]
 
 renderer/rendering_method="gl_compatibility"

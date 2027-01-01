@@ -3,11 +3,17 @@ extends Control
 const RADAR_RADIUS := 62.0
 const WORLD_RANGE := 95.0
 
+var _redraw_accum: float = 0.0
+
 func _ready() -> void:
 	custom_minimum_size = Vector2(RADAR_RADIUS * 2.0 + 12.0, RADAR_RADIUS * 2.0 + 12.0)
 
-func _process(_delta: float) -> void:
-	if GameState.is_game_started:
+func _process(delta: float) -> void:
+	if not GameState.is_game_started:
+		return
+	_redraw_accum += delta
+	if _redraw_accum >= 0.066:
+		_redraw_accum = 0.0
 		queue_redraw()
 
 func _draw() -> void:

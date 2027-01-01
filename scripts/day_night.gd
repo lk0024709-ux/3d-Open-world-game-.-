@@ -10,7 +10,11 @@ func _ready() -> void:
 	_apply_lighting(GameState.time_of_day)
 
 func register_street_light(light: OmniLight3D) -> void:
-	_street_lights.append(light)
+	if not _street_lights.has(light):
+		_street_lights.append(light)
+
+func unregister_street_light(light: OmniLight3D) -> void:
+	_street_lights.erase(light)
 
 func clear_street_lights() -> void:
 	_street_lights.clear()

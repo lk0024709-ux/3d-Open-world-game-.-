@@ -130,7 +130,7 @@ script = ExtResource("2_wb")
 day_night_controller_path = NodePath("../DayNightController")
 
 [node name="Player" type="CharacterBody3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.3, 14)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.05, 14)
 script = ExtResource("3_pl")
 
 [node name="HUD" type="CanvasLayer" parent="."]

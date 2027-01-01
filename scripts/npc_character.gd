@@ -370,6 +370,8 @@ func _has_line_of_sight(target: Node3D) -> bool:
 
 func _fire_at_player(target: Node3D) -> void:
 	_recoil_kick = 1.0
+	if _anim_player and _anim_player.has_animation("mixamo/Fire"):
+		_play_anim("Fire", 1.2, true)
 	var muzzle := global_position + Vector3(0, 1.38, 0) + global_transform.basis.z * 0.65
 	var aim_pt := target.global_position + Vector3(randf_range(-0.35, 0.35), randf_range(0.8, 1.5), randf_range(-0.35, 0.35))
 	var dir := (aim_pt - muzzle).normalized()

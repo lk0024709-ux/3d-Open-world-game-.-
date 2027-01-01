@@ -50,6 +50,7 @@ var _crouch_blend: float = 0.0
 var _aim_blend: float = 0.0
 var _sprint_blend: float = 0.0
 var _was_in_air: bool = false
+var _air_time: float = 0.0
 var _look_sway := Vector2.ZERO
 var _combat_stance_blend: float = 0.0
 
@@ -432,13 +433,16 @@ func _physics_process(delta: float) -> void:
 	if not is_on_floor():
 		velocity.y -= GRAVITY * delta
 		_was_in_air = true
+		_air_time += delta
 		GameState.touch_jump_queued = false
 	else:
 		if _was_in_air:
 			AudioSynth.play_sfx("footstep", -12.0)
 			_was_in_air = false
+		_air_time = 0.0
 		if Input.is_action_just_pressed("jump") or GameState.touch_jump_queued:
 			velocity.y = JUMP_VELOCITY
+			_air_time = 0.20
 			GameState.touch_jump_queued = false
 
 	_crouching = Input.is_action_pressed("crouch") or GameState.touch_crouch
@@ -518,10 +522,14 @@ func _physics_process(delta: float) -> void:
 	)
 	_weapon_pivot.rotation = _weapon_pivot.rotation.lerp(target_rot, delta * 16.0)
 
-	# Velocity & stance-matched Mixamo character locomotion (zero ice-skating!)
+	# Velocity & stance-matched Mixamo character locomotion (zero ice-skating, debounced jump!)
 	var has_mixamo := _body_anim != null and _body_anim.has_animation_library("mixamo")
-	if not is_on_floor():
+	if _air_time > 0.14:
 		_play_body_anim("Jump", 1.0)
+	elif _is_reloading and has_mixamo and horiz_speed < 0.8:
+		_play_body_anim("Reload", 1.65)
+	elif _tps_recoil_kick > 0.25 and has_mixamo and horiz_speed < 0.8:
+		_play_body_anim("Fire", 1.2)
 	elif _crouching and has_mixamo:
 		if horiz_speed > 0.4:
 			_play_body_anim("CrouchWalk", clampf(horiz_speed / 2.6, 0.75, 1.35))

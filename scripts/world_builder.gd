@@ -7,7 +7,7 @@ const PICKUP_SCRIPT := preload("res://scripts/pickup.gd")
 const BARREL_SCRIPT := preload("res://scripts/explosive_barrel.gd")
 
 const WORLD_HALF := 210.0
-const GRID_N := 144
+const GRID_N := 96
 const LAKE_CENTER := Vector2(126.0, 34.0)
 const LAKE_RADIUS := 30.0
 const WATER_LEVEL := -0.45
@@ -514,6 +514,7 @@ func _add_flat_slab(n: String, pos: Vector3, sz: Vector3, mat: Material) -> void
 	bm.material = mat
 	mi.mesh = bm
 	mi.position = pos
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mi)
 
 func _add_solid_box(n: String, pos: Vector3, sz: Vector3, mat: Material) -> void:
@@ -580,10 +581,19 @@ func _build_town_buildings() -> void:
 		inst.scale = Vector3(s, s, s)
 		add_child(inst)
 		GameState.calibrate_realistic_materials(inst, false)
-		_add_trimesh_colliders(inst)
+		var foot: Vector2 = spec["foot"]
+		var sb := StaticBody3D.new()
+		sb.collision_layer = 1
+		sb.position = spec["pos"] + Vector3(0.0, 7.0, 0.0)
+		var col := CollisionShape3D.new()
+		var bs := BoxShape3D.new()
+		bs.size = Vector3(foot.x, 14.0, foot.y)
+		col.shape = bs
+		sb.add_child(col)
+		add_child(sb)
 		GameState.building_footprints.append({
 			"pos": spec["pos"],
-			"size": spec["foot"],
+			"size": foot,
 		})
 
 func _build_parked_vehicles_and_street_furniture() -> void:
@@ -772,6 +782,8 @@ func _add_static_multimesh(node_name: String, mesh: Mesh, transforms: Array[Tran
 	var mmi := MultiMeshInstance3D.new()
 	mmi.name = node_name
 	mmi.multimesh = mm
+	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mmi.visibility_range_end = 185.0
 	add_child(mmi)
 
 func _build_instanced_foliage(tex: Dictionary) -> void:
@@ -785,7 +797,7 @@ func _build_instanced_foliage(tex: Dictionary) -> void:
 	var flower_transforms: Array[Transform3D] = []
 
 	var attempts := 0
-	while grass_transforms.size() < 2400 and attempts < 8500:
+	while grass_transforms.size() < 1200 and attempts < 5200:
 		attempts += 1
 		var x := rng.randf_range(-165.0, 165.0)
 		var z := rng.randf_range(-165.0, 165.0)
@@ -939,6 +951,7 @@ func _add_foliage_multimesh(node_name: String, mesh: Mesh, transforms: Array[Tra
 	mmi.name = node_name
 	mmi.multimesh = mm
 	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mmi.visibility_range_end = 56.0
 	add_child(mmi)
 	AutoGraphics.register_grass_multimesh(mmi)
 

@@ -370,7 +370,7 @@ func _build_ui() -> void:
 	sv.add_child(play_btn)
 
 	# --- PAUSE OVERLAY ---
-	_pause_panel = _build_center_modal(Vector2(440, 490))
+	_pause_panel = _build_center_modal(Vector2(440, 536))
 	_pause_panel.visible = false
 	add_child(_pause_panel)
 	var pv := _pause_panel.get_node("InnerVBox") as VBoxContainer
@@ -430,6 +430,13 @@ func _build_ui() -> void:
 	sens_slider.value = GameState.mouse_sensitivity
 	sens_slider.value_changed.connect(func(v: float): GameState.mouse_sensitivity = v)
 	pv.add_child(sens_slider)
+
+	var customize_btn := Button.new()
+	customize_btn.text = "Customize HUD Layout"
+	customize_btn.custom_minimum_size = Vector2(0, 38)
+	customize_btn.add_theme_color_override("font_color", Color(0.45, 0.88, 1.0))
+	customize_btn.pressed.connect(_on_customize_hud_pressed)
+	pv.add_child(customize_btn)
 
 	var resume_btn := Button.new()
 	resume_btn.text = "Resume Game"
@@ -556,7 +563,19 @@ func _on_start_pressed() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if GameState.touch_controls_enabled else Input.MOUSE_MODE_CAPTURED
 	GameState.push_notice("Follow ◆ marker to the nearest Raider Outpost.", Color(0.48, 0.88, 1.0))
 
+func _on_customize_hud_pressed() -> void:
+	if not is_instance_valid(_touch_controls):
+		return
+	_pause_panel.visible = false
+	_touch_controls.enter_edit_mode(func():
+		if GameState.is_paused and not GameState.is_game_over:
+			_pause_panel.visible = true
+	)
+
 func _toggle_pause() -> void:
+	if is_instance_valid(_touch_controls) and _touch_controls.get("is_editing"):
+		_touch_controls._on_editor_cancel()
+		return
 	GameState.is_paused = not GameState.is_paused
 	_pause_panel.visible = GameState.is_paused
 	if GameState.is_paused or GameState.touch_controls_enabled:
@@ -698,8 +717,15 @@ func _run_autotest_if_requested() -> void:
 	_on_start_pressed()
 	_touch_controls._layout_controls()
 	print("AUTOTEST_TOUCH pause_pos=", _touch_controls._btn_pause.position, " fire_pos=", _touch_controls._btn_fire.position)
+	_touch_controls.enter_edit_mode()
+	_touch_controls._select_control("fire")
+	_touch_controls._on_size_slider_changed(1.25)
+	_touch_controls._on_alpha_slider_changed(0.80)
+	_touch_controls._on_editor_cancel()
+	print("AUTOTEST_HUD_EDITOR ok=true is_editing=", _touch_controls.is_editing)
 	GameState.select_character(4)
 	GameState.select_weapon(1)
+	GameState.select_weapon(0)
 	GameState.select_weapon(3)
 	var p := GameState.player_node
 	if p:

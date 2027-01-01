@@ -40,7 +40,7 @@ func _apply_lighting(t: float) -> void:
 
 		sun_light.light_color = night_col.lerp(noon_col, day_factor).lerp(sunset_col, sunset_band * 0.72)
 		if elevation > -0.05:
-			sun_light.light_energy = lerpf(0.28, 1.05, clampf(elevation / 0.58, 0.0, 1.0))
+			sun_light.light_energy = lerpf(0.28, 0.92, clampf(elevation / 0.58, 0.0, 1.0))
 			sun_light.shadow_enabled = AutoGraphics.shadows_allowed()
 		else:
 			sun_light.light_energy = 0.26
@@ -51,7 +51,7 @@ func _apply_lighting(t: float) -> void:
 		var day_k := clampf((elevation + 0.12) / 0.5, 0.0, 1.0)
 		var sunset_k := clampf(1.0 - absf(elevation - 0.08) * 3.6, 0.0, 1.0)
 
-		env.ambient_light_energy = lerpf(0.24, 0.42, day_k)
+		env.ambient_light_energy = lerpf(0.22, 0.36, day_k)
 		env.ambient_light_color = Color(0.24, 0.30, 0.48).lerp(Color(0.84, 0.90, 0.98), day_k)
 
 		if env.sky and env.sky.sky_material is ShaderMaterial:

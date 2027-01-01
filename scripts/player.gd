@@ -3,6 +3,7 @@ extends CharacterBody3D
 const TRACER_SCRIPT := preload("res://scripts/bullet_tracer.gd")
 const FX_SCRIPT := preload("res://scripts/impact_fx.gd")
 const FPS_ARMS_SCENE_PATH := "res://assets/models/props/fps_arms.glb"
+const FPS_ARMS_RIFLE_SCENE_PATH := "res://assets/models/props/fps_arms_rifle.glb"
 
 const WALK_SPEED := 6.4
 const SPRINT_SPEED := 10.6
@@ -17,6 +18,8 @@ var _cam_tps: Camera3D
 var _viewmodel_root: Node3D
 var _weapon_pivot: Node3D
 var _arms_instance: Node3D
+var _arms_pistol_instance: Node3D
+var _arms_rifle_instance: Node3D
 var _weapon_instance: Node3D
 var _weapon_anim: AnimationPlayer
 var _muzzle_light: OmniLight3D
@@ -50,8 +53,8 @@ var _was_in_air: bool = false
 var _look_sway := Vector2.ZERO
 var _combat_stance_blend: float = 0.0
 
-var _weapon_base_pos := Vector3(0.20, -0.17, -0.36)
-var _weapon_ads_pos := Vector3(0.0, -0.135, -0.28)
+var _weapon_base_pos := Vector3(0.16, -0.13, -0.35)
+var _weapon_ads_pos := Vector3(0.0, -0.095, -0.26)
 
 # Bone indices cached per character model
 var _b_hips: int = -1
@@ -116,10 +119,20 @@ func _ready() -> void:
 	if ResourceLoader.exists(FPS_ARMS_SCENE_PATH):
 		var arms_ps := load(FPS_ARMS_SCENE_PATH) as PackedScene
 		if arms_ps:
-			_arms_instance = arms_ps.instantiate() as Node3D
-			_arms_instance.position = Vector3(0.0, 0.0, 0.02)
-			_weapon_pivot.add_child(_arms_instance)
-			GameState.calibrate_realistic_materials(_arms_instance, false)
+			_arms_pistol_instance = arms_ps.instantiate() as Node3D
+			_arms_pistol_instance.position = Vector3.ZERO
+			_weapon_pivot.add_child(_arms_pistol_instance)
+			GameState.calibrate_realistic_materials(_arms_pistol_instance, false)
+			_arms_instance = _arms_pistol_instance
+
+	if ResourceLoader.exists(FPS_ARMS_RIFLE_SCENE_PATH):
+		var arms_rps := load(FPS_ARMS_RIFLE_SCENE_PATH) as PackedScene
+		if arms_rps:
+			_arms_rifle_instance = arms_rps.instantiate() as Node3D
+			_arms_rifle_instance.position = Vector3.ZERO
+			_arms_rifle_instance.visible = false
+			_weapon_pivot.add_child(_arms_rifle_instance)
+			GameState.calibrate_realistic_materials(_arms_rifle_instance, false)
 
 	_muzzle_light = OmniLight3D.new()
 	_muzzle_light.light_color = Color(1.0, 0.78, 0.38)
@@ -251,7 +264,7 @@ func _on_weapon_changed(slot_index: int) -> void:
 
 func _load_weapon_viewmodel(slot_index: int) -> void:
 	for c in _weapon_pivot.get_children():
-		if c != _arms_instance and c != _muzzle_light and c != _muzzle_flash_mesh:
+		if c != _arms_pistol_instance and c != _arms_rifle_instance and c != _muzzle_light and c != _muzzle_flash_mesh:
 			c.queue_free()
 	for c in _tps_weapon_pivot.get_children():
 		c.queue_free()
@@ -259,6 +272,13 @@ func _load_weapon_viewmodel(slot_index: int) -> void:
 	_weapon_anim = null
 
 	var w: Dictionary = GameState.weapons[slot_index]
+	var is_long: bool = w.get("arm_style", "rifle") == "rifle"
+	if is_instance_valid(_arms_pistol_instance):
+		_arms_pistol_instance.visible = not is_long
+	if is_instance_valid(_arms_rifle_instance):
+		_arms_rifle_instance.visible = is_long
+	_arms_instance = _arms_rifle_instance if (is_long and is_instance_valid(_arms_rifle_instance)) else _arms_pistol_instance
+
 	var tps_path: String = w.get("tps_model", "")
 	if tps_path != "" and ResourceLoader.exists(tps_path):
 		var tps_ps := load(tps_path) as PackedScene
@@ -277,22 +297,30 @@ func _load_weapon_viewmodel(slot_index: int) -> void:
 	_weapon_pivot.add_child(_weapon_instance)
 	GameState.calibrate_realistic_materials(_weapon_instance, true)
 	_weapon_anim = _find_anim_player(_weapon_instance)
+	_reset_weapon_rest_pose()
 
-	# Calibrated per-weapon FPS orientation so EVERY barrel points cleanly straight along -Z!
+	# Apply calibrated rotation on the wrapper node so glTF root armature quaternions stay intact!
 	var rot_deg: Vector3 = w.get("fps_rot", Vector3.ZERO)
 	var sc: float = w.get("fps_scale", 0.038)
 	var off: Vector3 = w.get("fps_offset", Vector3.ZERO)
-	for child in _weapon_instance.get_children():
-		if child is Node3D and not (child is AnimationPlayer):
-			(child as Node3D).position = Vector3.ZERO
-			(child as Node3D).rotation_degrees = rot_deg
+	_weapon_instance.rotation_degrees = rot_deg
 	_weapon_instance.scale = Vector3(sc, sc, sc)
 	_weapon_instance.position = off
 
 	# Update muzzle flash placement for rifles vs sidearms
-	var is_long: bool = w.get("arm_style", "rifle") == "rifle"
-	_muzzle_flash_mesh.position = Vector3(0.0, 0.045, -0.56 if is_long else -0.34)
-	_muzzle_light.position = Vector3(0.0, 0.05, -0.58 if is_long else -0.36)
+	_muzzle_flash_mesh.position = Vector3(0.0, 0.045, -0.56 if is_long else -0.26)
+	_muzzle_light.position = Vector3(0.0, 0.05, -0.58 if is_long else -0.28)
+
+func _reset_weapon_rest_pose() -> void:
+	if not is_instance_valid(_weapon_anim):
+		return
+	# Seeking Fire frame 0 and pausing hides Revolver's off-frame Quick speedloader & loose Bullets!
+	for candidate in ["Fire", "FireWBullet", "FireWOBullet"]:
+		if _weapon_anim.has_animation(candidate):
+			_weapon_anim.play(candidate)
+			_weapon_anim.seek(0.0, true)
+			_weapon_anim.pause()
+			return
 
 func _find_anim_player(root: Node) -> AnimationPlayer:
 	if root is AnimationPlayer:
@@ -671,6 +699,7 @@ func _finish_reload() -> void:
 	var take := mini(needed, w["reserve"])
 	w["mag"] += take
 	w["reserve"] -= take
+	_reset_weapon_rest_pose()
 	GameState.emit_signal("ammo_changed")
 
 func _try_interact() -> void:

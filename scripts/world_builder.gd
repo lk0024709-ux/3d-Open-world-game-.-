@@ -71,6 +71,21 @@ func get_terrain_height(x: float, z: float) -> float:
 	if lake_d < LAKE_RADIUS + 12.0:
 		var basin := clampf(1.0 - lake_d / (LAKE_RADIUS + 5.0), 0.0, 1.0)
 		base_h = lerpf(base_h, -3.6, smoothstep(0.0, 1.0, basin))
+
+	# Authentic North-South Taj Mahal Sanctuary Plateau (facing South down Avenue_NS)
+	if absf(x) < 56.0 and z < -82.0 and z > -162.0:
+		var tx_k := smoothstep(42.0, 56.0, absf(x))
+		var tz_s := smoothstep(-90.0, -82.0, z)
+		var tz_n := smoothstep(-154.0, -162.0, z)
+		var blend := clampf(maxf(tx_k, maxf(tz_s, tz_n)), 0.0, 1.0)
+		base_h = lerpf(0.0, base_h, blend)
+
+	# Yamuna River channel along the northern bank directly behind the Taj Mahal terrace
+	if absf(x) < 82.0 and z < -154.0 and z > -196.0:
+		var rx_k := 1.0 - smoothstep(52.0, 82.0, absf(x))
+		var rz_k := smoothstep(-154.0, -162.0, z) * (1.0 - smoothstep(-184.0, -196.0, z))
+		var river_k := rx_k * rz_k
+		base_h = lerpf(base_h, -2.5, river_k)
 	return base_h
 
 func rebuild_world() -> void:
@@ -703,6 +718,8 @@ func _build_3d_forest_and_boulders(_tex: Dictionary) -> void:
 			continue
 		if absf(rx) < 84.0 and absf(rz) < 84.0 and rng.randf() < 0.72:
 			continue
+		if absf(rx) < 52.0 and rz < -84.0 and rz > -192.0:
+			continue
 		if Vector2(rx + 104.0, rz + 98.0).length() < 20.0:
 			continue
 		if Vector2(rx - 95.0, rz - 22.0).length() < 11.0:
@@ -732,6 +749,8 @@ func _build_3d_forest_and_boulders(_tex: Dictionary) -> void:
 		if absf(absf(bx) - 54.0) < 11.0 or absf(absf(bz) - 54.0) < 11.0:
 			continue
 		if absf(bx) < 78.0 and absf(bz) < 78.0:
+			continue
+		if absf(bx) < 54.0 and bz < -84.0 and bz > -192.0:
 			continue
 		var by := get_terrain_height(bx, bz)
 		if by < WATER_LEVEL + 0.1:
@@ -773,6 +792,8 @@ func _build_instanced_foliage(tex: Dictionary) -> void:
 		if absf(x) < 12.0 or absf(z) < 12.0:
 			continue
 		if absf(absf(x) - 54.0) < 8.5 or absf(absf(z) - 54.0) < 8.5:
+			continue
+		if absf(x) < 46.0 and z < -86.0 and z > -162.0:
 			continue
 		var y := get_terrain_height(x, z)
 		if y < WATER_LEVEL + 0.12 or y > 12.0:
@@ -1042,3 +1063,152 @@ func _build_world_pickups() -> void:
 		p.y = get_terrain_height(p.x, p.z) + 0.05
 		pk.position = p
 		add_child(pk)
+
+func _build_taj_mahal_complex(tex: Dictionary) -> void:
+	var sand_mat := StandardMaterial3D.new()
+	if ResourceLoader.exists("res://assets/models/landmarks/red_sandstone_albedo.png"):
+		sand_mat.albedo_texture = load("res://assets/models/landmarks/red_sandstone_albedo.png")
+	else:
+		sand_mat.albedo_color = Color(0.58, 0.29, 0.22)
+	if ResourceLoader.exists("res://assets/models/landmarks/red_sandstone_normal.png"):
+		sand_mat.normal_enabled = true
+		sand_mat.normal_texture = load("res://assets/models/landmarks/red_sandstone_normal.png")
+		sand_mat.normal_scale = 0.72
+	sand_mat.uv1_scale = Vector3(10, 10, 1)
+	sand_mat.roughness = 0.86
+
+	var marble_mat := StandardMaterial3D.new()
+	marble_mat.albedo_color = Color(0.95, 0.93, 0.90)
+	marble_mat.roughness = 0.34
+	marble_mat.metallic = 0.0
+	marble_mat.metallic_specular = 0.45
+
+	var lawn_mat := StandardMaterial3D.new()
+	lawn_mat.albedo_color = Color(0.16, 0.33, 0.12)
+	lawn_mat.roughness = 0.92
+
+	# 1. Agra Red Sandstone Riverfront Terrace & Charbagh Walkways (N-S axis aligned with Avenue_NS!)
+	_add_solid_box("TajRiverfrontTerrace", Vector3(0.0, 0.18, -140.0), Vector3(76.0, 0.36, 36.0), sand_mat)
+	# Approach steps connecting Charbagh garden up to terrace
+	_add_solid_box("TajTerraceStep", Vector3(0.0, 0.08, -121.6), Vector3(16.0, 0.16, 2.2), marble_mat)
+
+	# 2. The Taj Mahal Mausoleum (Sangmarmar White Makrana Marble, facing South +Z over Charbagh)
+	_spawn_prop("res://assets/models/landmarks/taj_mahal.glb", Vector3(0.0, 0.36, -140.0), 0.0, Vector3.ONE, true)
+
+	# 3. Flanking Symmetrical Red Sandstone Mosque (West) & Jawab (East) — authentic qarina symmetry
+	_add_mughal_pavilion("TajMosqueWest", Vector3(-30.0, 0.36, -140.0), 90.0, sand_mat, marble_mat)
+	_add_mughal_pavilion("TajJawabEast", Vector3(30.0, 0.36, -140.0), -90.0, sand_mat, marble_mat)
+
+	# 4. Charbagh Four-Part Paradise Garden (z = -90 .. -122)
+	_add_flat_slab("CharbaghAxisWalk", Vector3(0.0, 0.025, -106.0), Vector3(10.0, 0.05, 32.0), marble_mat)
+	_add_flat_slab("CharbaghCrossWalk", Vector3(0.0, 0.022, -106.0), Vector3(56.0, 0.044, 5.2), sand_mat)
+	for qx in [-16.0, 16.0]:
+		for qz in [-97.8, -114.2]:
+			_add_flat_slab("CharbaghLawn_%d_%d" % [int(qx), int(qz)], Vector3(qx, 0.015, qz), Vector3(22.0, 0.03, 12.2), lawn_mat)
+
+	# 5. Shimmering Reflecting Pool & Yamuna River Water Shader
+	var pool_shader := Shader.new()
+	pool_shader.code = """
+shader_type spatial;
+render_mode blend_mix, cull_back;
+uniform sampler2D water_normal : hint_normal, filter_linear_mipmap, repeat_enable;
+void fragment() {
+	vec3 n1 = texture(water_normal, UV * 5.0 + vec2(TIME * 0.018, TIME * 0.012)).rgb * 2.0 - 1.0;
+	vec3 n2 = texture(water_normal, UV * 6.5 + vec2(-TIME * 0.015, TIME * 0.020)).rgb * 2.0 - 1.0;
+	vec3 nrm = normalize(n1 + n2);
+	float fresnel = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 2.2);
+	vec3 deep = vec3(0.06, 0.22, 0.30);
+	vec3 sky = vec3(0.62, 0.74, 0.86);
+	ALBEDO = mix(deep, sky, clamp(0.32 + fresnel * 0.65, 0.0, 0.96));
+	NORMAL_MAP = nrm * 0.5 + 0.5;
+	NORMAL_MAP_DEPTH = 0.28;
+	ROUGHNESS = 0.04;
+	METALLIC = 0.22;
+	SPECULAR = 0.90;
+	ALPHA = 0.92;
+}
+"""
+	var pool_mat := ShaderMaterial.new()
+	pool_mat.shader = pool_shader
+	pool_mat.set_shader_parameter("water_normal", tex["water_normal"])
+
+	# Marble curb & reflecting pool (North-South axis straight to Taj Mahal!)
+	_add_flat_slab("TajPoolWater", Vector3(0.0, 0.065, -106.0), Vector3(4.2, 0.04, 28.0), pool_mat)
+	for side_x in [-2.3, 2.3]:
+		_add_solid_box("TajPoolCurb_%d" % int(side_x * 10), Vector3(side_x, 0.14, -106.0), Vector3(0.42, 0.28, 28.8), marble_mat)
+
+	# Raised White Marble Central Lotus Tank (Al-Kawthar / Chabutra)
+	_add_solid_box("TajAlKawthar", Vector3(0.0, 0.24, -106.0), Vector3(6.8, 0.36, 6.8), marble_mat)
+	_add_flat_slab("TajAlKawtharWater", Vector3(0.0, 0.44, -106.0), Vector3(5.6, 0.04, 5.6), pool_mat)
+
+	# Grand Red Sandstone Entrance Gateway Arch (Darwaza-i-Rauza) at South end z = -90 (connects from Avenue_NS!)
+	for px in [-6.8, 6.8]:
+		_add_solid_box("TajGatePier_%d" % int(px * 10), Vector3(px, 3.8, -90.0), Vector3(5.2, 7.6, 4.2), sand_mat)
+	_add_solid_box("TajGateLintel", Vector3(0.0, 6.8, -90.0), Vector3(18.8, 2.2, 4.4), sand_mat)
+	_add_solid_box("TajGateTrim", Vector3(0.0, 8.0, -90.0), Vector3(19.2, 0.42, 4.7), marble_mat)
+
+	# Low perimeter red sandstone garden walls on East & West
+	for wx in [-38.0, 38.0]:
+		_add_solid_box("TajGardenWall_%d" % int(wx), Vector3(wx, 1.35, -106.0), Vector3(1.2, 2.7, 34.0), sand_mat)
+
+	# Symmetrical slender cypress/pine rows flanking the Charbagh reflecting pool
+	var cypress_meshes := _extract_all_meshes("res://assets/models/props/pine_tall.glb")
+	if not cypress_meshes.is_empty():
+		var cyp_xf: Array[Transform3D] = []
+		for side_x in [-4.8, 4.8]:
+			for cz in [-94.0, -99.5, -112.5, -118.0]:
+				cyp_xf.append(Transform3D(Basis().scaled(Vector3(0.32, 0.82, 0.32)), Vector3(side_x, 0.0, cz)))
+		for c_i in range(cypress_meshes.size()):
+			_add_static_multimesh("TajCypressRow_%d" % c_i, cypress_meshes[c_i], cyp_xf)
+
+	# 6. Yamuna River flowing behind the northern Taj Mahal terrace (z = -172)
+	var yamuna := MeshInstance3D.new()
+	yamuna.name = "YamunaRiver"
+	var ypm := PlaneMesh.new()
+	ypm.size = Vector2(150.0, 38.0)
+	ypm.material = pool_mat
+	yamuna.mesh = ypm
+	yamuna.position = Vector3(0.0, WATER_LEVEL, -172.0)
+	add_child(yamuna)
+
+func _add_mughal_pavilion(pav_name: String, base_pos: Vector3, rot_deg_y: float, sand_mat: Material, marble_mat: Material) -> void:
+	var root := Node3D.new()
+	root.name = pav_name
+	root.position = base_pos
+	root.rotation_degrees.y = rot_deg_y
+	add_child(root)
+
+	var body := MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	bm.size = Vector3(14.0, 6.2, 7.6)
+	bm.material = sand_mat
+	body.mesh = bm
+	body.position = Vector3(0, 3.1, 0)
+	root.add_child(body)
+
+	var trim := MeshInstance3D.new()
+	var tm := BoxMesh.new()
+	tm.size = Vector3(14.4, 0.45, 8.0)
+	tm.material = marble_mat
+	trim.mesh = tm
+	trim.position = Vector3(0, 6.3, 0)
+	root.add_child(trim)
+
+	# Iconic triple white marble onion domes (1 grand central + 2 flanking)
+	var domes := [
+		{"x": 0.0, "r": 2.45, "y": 7.6},
+		{"x": -4.2, "r": 1.55, "y": 7.05},
+		{"x": 4.2, "r": 1.55, "y": 7.05},
+	]
+	for d in domes:
+		var dm := MeshInstance3D.new()
+		var sm := SphereMesh.new()
+		sm.radius = d["r"]
+		sm.height = d["r"] * 2.15
+		sm.radial_segments = 16
+		sm.rings = 10
+		sm.material = marble_mat
+		dm.mesh = sm
+		dm.position = Vector3(d["x"], d["y"], 0)
+		root.add_child(dm)
+

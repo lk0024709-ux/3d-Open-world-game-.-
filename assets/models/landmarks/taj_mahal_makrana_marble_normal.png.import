@@ -1,0 +1,37 @@
+[remap]
+
+importer="texture"
+type="CompressedTexture2D"
+uid="uid://dag623er8mw7c"
+path="res://.godot/imported/taj_mahal_makrana_marble_normal.png-ee9a82854720b93d61f51ac6e3c6782b.ctex"
+metadata={
+"vram_texture": false
+}
+generator_parameters={
+"md5": "7cf60c0de7e14c4904fb00cceb3e6c20"
+}
+
+[deps]
+
+source_file="res://assets/models/landmarks/taj_mahal_makrana_marble_normal.png"
+dest_files=["res://.godot/imported/taj_mahal_makrana_marble_normal.png-ee9a82854720b93d61f51ac6e3c6782b.ctex"]
+
+[params]
+
+compress/mode=1
+compress/high_quality=false
+compress/lossy_quality=0.84
+compress/hdr_compression=1
+compress/normal_map=0
+compress/channel_pack=0
+mipmaps/generate=true
+mipmaps/limit=-1
+roughness/mode=0
+roughness/src_normal=""
+process/fix_alpha_border=true
+process/premult_alpha=false
+process/normal_map_invert_y=false
+process/hdr_as_srgb=false
+process/hdr_clamp_exposure=false
+process/size_limit=0
+detect_3d/compress_to=1

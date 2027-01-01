@@ -411,45 +411,51 @@ func _process(delta: float) -> void:
 		return
 	var p2 := Vector2(p.global_position.x, p.global_position.z)
 
-	# 1. Unload at most ONE distant chunk per tick (> UNLOAD_DIST) to free RAM/VRAM smoothly
+	var load_d := AutoGraphics.chunk_load_dist
+	var unload_d := AutoGraphics.chunk_unload_dist
+	var detail_d := AutoGraphics.grass_detail_dist
+
+	# 1. Unload at most ONE distant chunk per tick (> unload_d) to free RAM/VRAM smoothly
 	var furthest_ck := Vector2i(99, 99)
 	var furthest_d := -1.0
 	for k in _loaded_chunks.keys():
 		var ck: Vector2i = k
 		var d := p2.distance_to(_chunk_center(ck))
-		if d > UNLOAD_DIST and d > furthest_d:
+		if d > unload_d and d > furthest_d:
 			furthest_d = d
 			furthest_ck = ck
 		else:
 			var entry: Dictionary = _loaded_chunks[ck]
-			var show_grass := d <= DETAIL_DIST
+			var show_grass := d <= detail_d
 			var gm_list: Array = entry["grass"]
 			for gm in gm_list:
 				if is_instance_valid(gm) and (gm as MultiMeshInstance3D).visible != show_grass:
 					(gm as MultiMeshInstance3D).visible = show_grass
-	if furthest_d > UNLOAD_DIST:
+	if furthest_d > unload_d:
 		_unload_chunk(furthest_ck)
 
-	# 2. Load at most ONE closest missing chunk per tick (<= LOAD_DIST) — zero frame hitch!
+	# 2. Load at most ONE closest missing chunk per tick (<= load_d) — zero frame hitch!
 	var best_ck := Vector2i(99, 99)
-	var best_d := LOAD_DIST + 1.0
+	var best_d := load_d + 1.0
 	for cz in range(CHUNK_MIN, CHUNK_MAX + 1):
 		for cx in range(CHUNK_MIN, CHUNK_MAX + 1):
 			var ck := Vector2i(cx, cz)
 			if _loaded_chunks.has(ck):
 				continue
 			var d := p2.distance_to(_chunk_center(ck))
-			if d <= LOAD_DIST and d < best_d:
+			if d <= load_d and d < best_d:
 				best_d = d
 				best_ck = ck
-	if best_d <= LOAD_DIST:
+	if best_d <= load_d:
 		_load_chunk(best_ck, p2)
 
 	# 3. Stream Alpine Lake + Waterfall + Cabin Oasis Landmark cleanly as one unit
 	var lake_d := p2.distance_to(LAKE_CENTER)
-	if lake_d <= LAKE_LOAD_DIST and not is_instance_valid(_lake_root):
+	var lake_load_d := maxf(LAKE_LOAD_DIST, load_d + 18.0)
+	var lake_unload_d := maxf(LAKE_UNLOAD_DIST, unload_d + 22.0)
+	if lake_d <= lake_load_d and not is_instance_valid(_lake_root):
 		_build_lake_and_dock(_tex, _dn)
-	elif lake_d > LAKE_UNLOAD_DIST and is_instance_valid(_lake_root):
+	elif lake_d > lake_unload_d and is_instance_valid(_lake_root):
 		_unload_lake()
 
 	AutoGraphics.active_chunk_count = _loaded_chunks.size()
@@ -550,8 +556,8 @@ func _load_chunk(ck: Vector2i, player_xz: Vector2) -> void:
 		for b_i in range(_boulder_meshes.size()):
 			_add_static_multimesh_in(root, "Boulder_%d" % b_i, _boulder_meshes[b_i], bxf, 160.0)
 
-	# Grass & Wildflowers (detail culled past DETAIL_DIST)
-	var show_grass := player_xz.distance_to(_chunk_center(ck)) <= DETAIL_DIST
+	# Grass & Wildflowers (detail culled past GPU tier grass_detail_dist)
+	var show_grass := player_xz.distance_to(_chunk_center(ck)) <= AutoGraphics.grass_detail_dist
 	if _chunk_grass.has(ck):
 		var gm := _add_foliage_multimesh_in(root, "Grass", _tuft_mesh_grass, _chunk_grass[ck])
 		if gm:

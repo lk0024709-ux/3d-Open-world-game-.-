@@ -301,7 +301,7 @@ func _build_ui() -> void:
 	_hud_root.add_child(_touch_controls)
 
 	# --- START SCREEN OVERLAY ---
-	_start_panel = _build_center_modal(Vector2(480, 500))
+	_start_panel = _build_center_modal(Vector2(480, 524))
 	add_child(_start_panel)
 	var sv := _start_panel.get_node("InnerVBox") as VBoxContainer
 
@@ -351,6 +351,13 @@ func _build_ui() -> void:
 	)
 	sv.add_child(_gfx_select_start)
 
+	var gpu_lbl_start := Label.new()
+	gpu_lbl_start.text = AutoGraphics.get_profile_summary()
+	gpu_lbl_start.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	gpu_lbl_start.add_theme_font_size_override("font_size", 11)
+	gpu_lbl_start.add_theme_color_override("font_color", Color(0.55, 0.92, 0.72))
+	sv.add_child(gpu_lbl_start)
+
 	var cam_select := OptionButton.new()
 	cam_select.custom_minimum_size = Vector2(0, 34)
 	cam_select.add_item("View: First-Person (FPS)")
@@ -370,7 +377,7 @@ func _build_ui() -> void:
 	sv.add_child(play_btn)
 
 	# --- PAUSE OVERLAY ---
-	_pause_panel = _build_center_modal(Vector2(440, 536))
+	_pause_panel = _build_center_modal(Vector2(440, 560))
 	_pause_panel.visible = false
 	add_child(_pause_panel)
 	var pv := _pause_panel.get_node("InnerVBox") as VBoxContainer
@@ -405,6 +412,13 @@ func _build_ui() -> void:
 	)
 	pv.add_child(_gfx_select_pause)
 
+	var gpu_lbl_pause := Label.new()
+	gpu_lbl_pause.text = AutoGraphics.get_profile_summary()
+	gpu_lbl_pause.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	gpu_lbl_pause.add_theme_font_size_override("font_size", 11)
+	gpu_lbl_pause.add_theme_color_override("font_color", Color(0.55, 0.92, 0.72))
+	pv.add_child(gpu_lbl_pause)
+
 	var touch_chk := CheckButton.new()
 	touch_chk.text = "On-Screen Touch Controls"
 	touch_chk.button_pressed = GameState.touch_controls_enabled
@@ -416,6 +430,7 @@ func _build_ui() -> void:
 	fps_chk.button_pressed = AutoGraphics.show_fps_counter
 	fps_chk.toggled.connect(func(on: bool):
 		AutoGraphics.show_fps_counter = on
+		AutoGraphics._save_settings()
 		_fps_label.visible = on
 	)
 	pv.add_child(fps_chk)

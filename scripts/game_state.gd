@@ -12,6 +12,7 @@ signal game_over_triggered()
 signal character_changed(model_path: String)
 
 const CHARACTER_OPTIONS := [
+	{"name": "Hero (Realistic)", "path": "res://assets/models/characters_men/Male_Hero_Realistic.glb"},
 	{"name": "Casual Guy", "path": "res://assets/models/characters_men/Male_Casual.glb"},
 	{"name": "Long Sleeve", "path": "res://assets/models/characters_men/Male_LongSleeve.glb"},
 	{"name": "Office Shirt", "path": "res://assets/models/characters_men/Male_Shirt.glb"},

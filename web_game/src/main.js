@@ -5,6 +5,7 @@ import { AssetBank, OpenWorld } from './world.js';
 import { audio } from './audio.js';
 
 const CHARACTER_OPTIONS = [
+  { name: 'Hero (Realistic)', path: './assets/models/characters_men/Male_Hero_Realistic.glb' },
   { name: 'Casual Guy', path: './assets/models/characters_men/Male_Casual.glb' },
   { name: 'Long Sleeve', path: './assets/models/characters_men/Male_LongSleeve.glb' },
   { name: 'Office Shirt', path: './assets/models/characters_men/Male_Shirt.glb' },

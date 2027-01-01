@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-31T20:43:24.226Z",
+  "generatedAt": "2027-01-01T06:22:02.178Z",
   "threeRevision": "170",
   "assets": {
     "characters_men": [
@@ -14,6 +14,31 @@
         "materials": 6,
         "images": 14,
         "pbrMaps": 17,
+        "animations": [
+          "Man_Clapping",
+          "Man_Death",
+          "Man_Idle",
+          "Man_Jump",
+          "Man_Punch",
+          "Man_Run",
+          "Man_RunningJump",
+          "Man_Sitting",
+          "Man_Standing",
+          "Man_SwordSlash",
+          "Man_Walk"
+        ]
+      },
+      {
+        "file": "Male_Hero_Realistic.glb",
+        "url": "./assets/models/characters_men/Male_Hero_Realistic.glb",
+        "threeVersion": "170",
+        "bytes": 2607288,
+        "vertices": 25658,
+        "hasUv": true,
+        "hasNormal": true,
+        "materials": 1,
+        "images": 1,
+        "pbrMaps": 1,
         "animations": [
           "Man_Clapping",
           "Man_Death",
